@@ -305,8 +305,8 @@ export function SettingsView({
                 </div>
               )}
               <div className="min-w-0">
-                <div className="text-sm font-semibold truncate">{user.displayName || user.phoneNumber || 'Listener'}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email || user.phoneNumber || 'Connected account'}</div>
+                <div className="text-sm font-semibold truncate">{user.displayName || user.email || 'Listener'}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email || 'Connected account'}</div>
                 <div className="text-[11px] font-medium text-cyan-600 dark:text-cyan-400 mt-0.5">
                   Plan: {tierLabel}
                 </div>

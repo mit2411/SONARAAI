@@ -42,8 +42,7 @@ service cloud.firestore {
     function isValidUserPrivate(d) {
       return d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128 &&
         d.email is string && d.email.size() >= 3 && d.email.size() <= 200 &&
-        (!('phoneNumber' in d) || (d.phoneNumber is string && d.phoneNumber.size() >= 7 && d.phoneNumber.size() <= 20 && d.phoneNumber.matches('^\\+[1-9][0-9]{6,15}$'))) &&
-        (!('authProvider' in d) || d.authProvider in ['google', 'apple', 'email', 'phone']) &&
+        (!('authProvider' in d) || d.authProvider in ['google', 'email']) &&
         d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 120 &&
         d.role in ['listener', 'creator', 'admin'] &&
         d.tier in ['free', 'premium', 'creator_pro'] &&
@@ -173,7 +172,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(userId) && isOwner(userId) &&
         incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'tier', 'aiCredits']) &&
-        incoming().keys().hasOnly(['uid', 'email', 'phoneNumber', 'authProvider', 'displayName', 'role', 'tier', 'aiCredits', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'authProvider', 'displayName', 'role', 'tier', 'aiCredits', 'createdAt', 'updatedAt']) &&
         isValidUserPrivate(incoming()) &&
         incoming().uid == request.auth.uid &&
         incoming().role == 'listener' &&

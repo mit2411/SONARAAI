@@ -1,28 +1,19 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, OAuthProvider } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
   doc,
   getDocFromServer,
-  initializeFirestore,
+  getFirestore,
 } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db = initializeFirestore(
-  app,
-  {
-    experimentalAutoDetectLongPolling: true,
-    ignoreUndefinedProperties: true,
-  },
-  firebaseConfig.firestoreDatabaseId
-);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
-export const appleProvider = new OAuthProvider('apple.com');
-appleProvider.addScope('email');
-appleProvider.addScope('name');
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const ADMIN_EMAIL = 'mitpatel24112007@gmail.com';
 
@@ -79,23 +70,21 @@ export function handleFirestoreError(
 }
 
 export async function testFirestoreConnection(): Promise<void> {
-  const attempt = async () => {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  };
   try {
-    await attempt();
-  } catch (firstErr) {
-    if (firstErr instanceof Error && firstErr.message.includes('the client is offline')) {
-      // Retry once after a short delay for transient iframe/network startup stalls
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      // Confirm via REST before flagging configuration (prevents false alarms from transient browser/iframe WebChannel stalls)
       try {
-        await attempt();
-        return;
-      } catch (retryErr) {
-        if (retryErr instanceof Error && retryErr.message.includes('the client is offline')) {
-          console.error('Please check your Firebase configuration.');
+        const restUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents/test/connection?key=${firebaseConfig.apiKey}`;
+        const res = await fetch(restUrl);
+        if (res.status === 200 || res.status === 404) {
+          return;
         }
+      } catch {
+        // Fall through to configuration/network error below
       }
+      console.error('Please check your Firebase configuration.');
     }
   }
 }

@@ -280,28 +280,16 @@ export default function App() {
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
           const providerId = firebaseUser.providerData?.[0]?.providerId || '';
-          const authProvider: 'google' | 'apple' | 'email' | 'phone' =
-            providerId === 'phone'
-              ? 'phone'
-              : providerId === 'google.com'
-                ? 'google'
-                : providerId === 'apple.com'
-                  ? 'apple'
-                  : 'email';
+          const authProvider: 'google' | 'email' =
+            providerId === 'google.com' ? 'google' : 'email';
           const cleanName = (
             firebaseUser.displayName ||
             firebaseUser.email?.split('@')[0] ||
-            firebaseUser.phoneNumber ||
             'Listener'
           ).slice(0, 120);
-          const phoneVal =
-            firebaseUser.phoneNumber && /^\+[1-9][0-9]{6,15}$/.test(firebaseUser.phoneNumber)
-              ? firebaseUser.phoneNumber
-              : undefined;
           await setDoc(userRef, {
             uid: firebaseUser.uid,
-            email: (firebaseUser.email || 'phone@sonara.app').slice(0, 200),
-            ...(phoneVal ? { phoneNumber: phoneVal } : {}),
+            email: (firebaseUser.email || 'listener@sonara.app').slice(0, 200),
             authProvider,
             displayName: cleanName,
             role: 'listener',
@@ -1003,7 +991,7 @@ export default function App() {
         {user ? (
           <div className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-white/[0.04] flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-xs font-semibold truncate">{user.displayName || user.phoneNumber || 'Listener'}</div>
+              <div className="text-xs font-semibold truncate">{user.displayName || user.email || 'Listener'}</div>
               <div className="text-[11px] text-slate-500 truncate">
                 {isAdmin ? 'Admin' : tier === 'creator_pro' ? 'Creator Pro' : tier === 'premium' ? 'Premium' : 'Free'}
               </div>
@@ -1127,7 +1115,7 @@ export default function App() {
               </div>
               <div className="rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-3.5">
                 <div className="text-sm font-semibold text-white">Cloud Sync</div>
-                <div className="text-xs text-slate-400 mt-1">Sign in with Google, Apple, Email, or Phone OTP.</div>
+                <div className="text-xs text-slate-400 mt-1">Sign in cleanly with Google or Email.</div>
               </div>
             </div>
           </div>
