@@ -43,7 +43,7 @@ service cloud.firestore {
       return d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128 &&
         d.email is string && d.email.size() >= 3 && d.email.size() <= 200 &&
         (!('phoneNumber' in d) || (d.phoneNumber is string && d.phoneNumber.size() >= 7 && d.phoneNumber.size() <= 20 && d.phoneNumber.matches('^\\+[1-9][0-9]{6,15}$'))) &&
-        (!('authProvider' in d) || d.authProvider in ['google', 'email', 'phone']) &&
+        (!('authProvider' in d) || d.authProvider in ['google', 'apple', 'email', 'phone']) &&
         d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 120 &&
         d.role in ['listener', 'creator', 'admin'] &&
         d.tier in ['free', 'premium', 'creator_pro'] &&

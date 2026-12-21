@@ -8,7 +8,7 @@
         "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "format": "email", "maxLength": 200 },
         "phoneNumber": { "type": "string", "maxLength": 20, "pattern": "^\\+[1-9][0-9]{6,15}$" },
-        "authProvider": { "type": "string", "enum": ["google", "email", "phone"] },
+        "authProvider": { "type": "string", "enum": ["google", "apple", "email", "phone"] },
         "displayName": { "type": "string", "maxLength": 120 },
         "role": { "type": "string", "enum": ["listener", "creator", "admin"] },
         "tier": { "type": "string", "enum": ["free", "premium", "creator_pro"] },

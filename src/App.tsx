@@ -17,6 +17,7 @@ import {
   Books,
   Broadcast,
   ChartBar,
+  CircleNotch,
   Compass,
   CreditCard,
   Crown,
@@ -33,6 +34,7 @@ import {
   UsersThree,
   X,
 } from '@phosphor-icons/react';
+import homeHeroStudio from './assets/images/home_hero_studio_1797863753358.jpg';
 import {
   DEFAULT_PLAYLISTS,
   INITIAL_ADS,
@@ -278,12 +280,14 @@ export default function App() {
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
           const providerId = firebaseUser.providerData?.[0]?.providerId || '';
-          const authProvider: 'google' | 'email' | 'phone' =
+          const authProvider: 'google' | 'apple' | 'email' | 'phone' =
             providerId === 'phone'
               ? 'phone'
               : providerId === 'google.com'
                 ? 'google'
-                : 'email';
+                : providerId === 'apple.com'
+                  ? 'apple'
+                  : 'email';
           const cleanName = (
             firebaseUser.displayName ||
             firebaseUser.email?.split('@')[0] ||
@@ -899,7 +903,10 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    audioEngine.pause();
+    setIsPlaying(false);
     await signOut(auth);
+    setRoute('home');
     showToast('Signed out.');
   };
 
@@ -1037,6 +1044,107 @@ export default function App() {
       </div>
     </div>
   );
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#07070c] text-[#f2f3f7] flex flex-col items-center justify-center gap-4 p-6">
+        <img
+          src={SONARA_LOGO_URL}
+          alt="SONARA AI"
+          className="h-14 w-14 rounded-2xl object-cover ring-1 ring-white/15 shadow-lg shadow-cyan-500/20"
+        />
+        <div className="flex items-center gap-2 text-sm text-slate-300">
+          <CircleNotch size={16} weight="bold" className="animate-spin text-cyan-400" />
+          <span>Opening SONARA AI...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    if (route === 'privacy' || route === 'terms') {
+      return (
+        <div className="min-h-screen bg-[#f7f8fc] dark:bg-[#07070c] text-[#0f111a] dark:text-[#f2f3f7] px-4 md:px-8 py-8">
+          <LegalPageView
+            page={route}
+            onSwitchPage={(p) => setRoute(p)}
+            onBack={() => setRoute('home')}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="relative min-h-screen bg-[#07070c] text-[#f2f3f7] overflow-hidden flex items-center justify-center px-4 py-10">
+        {/* Studio atmosphere backdrop */}
+        <img
+          src={homeHeroStudio}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none fixed inset-0 h-full w-full object-cover opacity-35"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 bg-gradient-to-br from-[#07070c]/95 via-[#07070c]/82 to-[#0e152b]/90"
+        />
+
+        <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          {/* Editorial Welcome Column */}
+          <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
+            <div className="inline-flex items-center gap-3">
+              <img
+                src={SONARA_LOGO_URL}
+                alt="SONARA AI"
+                className="h-12 w-12 rounded-2xl object-cover ring-1 ring-white/20 shadow-lg shadow-cyan-500/20"
+              />
+              <div className="text-left">
+                <div className="text-2xl font-display font-bold tracking-tight text-white leading-none">
+                  SONARA <span className="text-cyan-400">AI</span>
+                </div>
+                <div className="text-xs text-slate-300 mt-1">
+                  Listen · Discover · Create
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight leading-[1.08] text-white">
+                Every song. Audio &amp; video in one place.
+              </h1>
+              <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto lg:mx-0 leading-relaxed">
+                Search free full-length music from Audius, Jamendo CC, and Internet Archive, switch between audio playback and video frame previews, and sync your playlists to your account.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-left">
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-3.5">
+                <div className="text-sm font-semibold text-white">Free Full Audio</div>
+                <div className="text-xs text-slate-400 mt-1">Stream complete open-licensed songs immediately.</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-3.5">
+                <div className="text-sm font-semibold text-white">Audio &amp; Video</div>
+                <div className="text-xs text-slate-400 mt-1">Switch cleanly between audio queue and 16:9 video frame.</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-3.5">
+                <div className="text-sm font-semibold text-white">Cloud Sync</div>
+                <div className="text-xs text-slate-400 mt-1">Sign in with Google, Apple, Email, or Phone OTP.</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Auth Card Column */}
+          <div className="lg:col-span-6 flex justify-center lg:justify-end">
+            <AuthModal
+              inline
+              open
+              onClose={() => setRoute('home')}
+              onOpenLegal={(page) => setRoute(page)}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f8fc] dark:bg-[#07070c] text-[#0f111a] dark:text-[#f2f3f7] flex">
