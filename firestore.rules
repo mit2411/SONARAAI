@@ -1,0 +1,416 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'mitpatel24112007@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Entity Validation Blueprints
+    function isValidUserPrivate(d) {
+      return d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128 &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 200 &&
+        (!('phoneNumber' in d) || (d.phoneNumber is string && d.phoneNumber.size() >= 7 && d.phoneNumber.size() <= 20 && d.phoneNumber.matches('^\\+[1-9][0-9]{6,15}$'))) &&
+        (!('authProvider' in d) || d.authProvider in ['google', 'email', 'phone']) &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 120 &&
+        d.role in ['listener', 'creator', 'admin'] &&
+        d.tier in ['free', 'premium', 'creator_pro'] &&
+        d.aiCredits is int && d.aiCredits >= 0 && d.aiCredits <= 100000;
+    }
+
+    function isValidUserProfile(d) {
+      return d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128 &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 120 &&
+        (!('bio' in d) || (d.bio is string && d.bio.size() <= 500)) &&
+        d.role in ['listener', 'creator', 'admin'];
+    }
+
+    function isValidArtist(d) {
+      return d.ownerId is string && d.ownerId.size() <= 128 &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        d.handle is string && d.handle.size() >= 2 && d.handle.size() <= 60 &&
+        (!('location' in d) || (d.location is string && d.location.size() <= 120)) &&
+        (!('bio' in d) || (d.bio is string && d.bio.size() <= 1000)) &&
+        d.verified is bool;
+    }
+
+    function isValidTrack(d) {
+      return d.ownerId is string && d.ownerId.size() <= 128 &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 160 &&
+        d.artistName is string && d.artistName.size() >= 1 && d.artistName.size() <= 120 &&
+        d.genre is string && d.genre.size() >= 1 && d.genre.size() <= 60 &&
+        (!('mood' in d) || (d.mood is string && d.mood.size() <= 60)) &&
+        (!('region' in d) || (d.region is string && d.region.size() <= 60)) &&
+        (!('durationSec' in d) || (d.durationSec is int && d.durationSec >= 1 && d.durationSec <= 7200)) &&
+        (!('bpm' in d) || (d.bpm is int && d.bpm >= 40 && d.bpm <= 260)) &&
+        d.approvalStatus in ['pending', 'approved', 'rejected'] &&
+        d.sourceType in ['original_synth_demo', 'uploaded_authorized', 'ai_generated'];
+    }
+
+    function isValidAlbum(d) {
+      return d.ownerId is string && d.ownerId.size() <= 128 &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 160 &&
+        d.artistName is string && d.artistName.size() >= 1 && d.artistName.size() <= 120 &&
+        d.genre is string && d.genre.size() >= 1 && d.genre.size() <= 60 &&
+        d.year is int && d.year >= 1950 && d.year <= 2100;
+    }
+
+    function isValidPlaylist(d) {
+      return d.ownerId is string && d.ownerId.size() <= 128 &&
+        d.ownerName is string && d.ownerName.size() >= 1 && d.ownerName.size() <= 120 &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        (!('description' in d) || (d.description is string && d.description.size() <= 500)) &&
+        (!('mood' in d) || (d.mood is string && d.mood.size() <= 60)) &&
+        d.visibility in ['public', 'private'] &&
+        d.collaborative is bool &&
+        d.isAiGenerated is bool &&
+        d.trackIds is list && d.trackIds.size() <= 100 &&
+        (d.trackIds.size() == 0 || d.trackIds[0] is string);
+    }
+
+    function isValidFavorite(d) {
+      return d.userId is string && d.userId.size() <= 128 &&
+        d.trackId is string && d.trackId.size() >= 1 && d.trackId.size() <= 128;
+    }
+
+    function isValidHistory(d) {
+      return d.userId is string && d.userId.size() <= 128 &&
+        d.trackId is string && d.trackId.size() >= 1 && d.trackId.size() <= 128 &&
+        d.trackTitle is string && d.trackTitle.size() >= 1 && d.trackTitle.size() <= 160 &&
+        (!('genre' in d) || (d.genre is string && d.genre.size() <= 60));
+    }
+
+    function isValidFollower(d) {
+      return d.userId is string && d.userId.size() <= 128 &&
+        d.artistId is string && d.artistId.size() >= 1 && d.artistId.size() <= 128;
+    }
+
+    function isValidComment(d) {
+      return d.authorId is string && d.authorId.size() <= 128 &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 120 &&
+        d.trackId is string && d.trackId.size() >= 1 && d.trackId.size() <= 128 &&
+        d.body is string && d.body.size() >= 1 && d.body.size() <= 500;
+    }
+
+    function isValidMusicGeneration(d) {
+      return d.ownerId is string && d.ownerId.size() <= 128 &&
+        d.prompt is string && d.prompt.size() >= 1 && d.prompt.size() <= 500 &&
+        d.genre is string && d.genre.size() >= 1 && d.genre.size() <= 60 &&
+        (!('mood' in d) || (d.mood is string && d.mood.size() <= 60)) &&
+        d.kind in ['audio_lyria', 'lyrics_gemini'] &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 160 &&
+        (!('lyrics' in d) || (d.lyrics is string && d.lyrics.size() <= 5000));
+    }
+
+    function isValidReport(d) {
+      return d.reporterId is string && d.reporterId.size() <= 128 &&
+        d.targetType in ['track', 'comment', 'user', 'copyright'] &&
+        d.targetId is string && d.targetId.size() >= 1 && d.targetId.size() <= 128 &&
+        (!('targetTitle' in d) || (d.targetTitle is string && d.targetTitle.size() <= 160)) &&
+        d.reason is string && d.reason.size() >= 3 && d.reason.size() <= 1000 &&
+        d.status in ['open', 'reviewing', 'resolved'];
+    }
+
+    function isValidAd(d) {
+      return d.title is string && d.title.size() >= 1 && d.title.size() <= 140 &&
+        d.sponsor is string && d.sponsor.size() >= 1 && d.sponsor.size() <= 120 &&
+        d.placement in ['home_banner', 'audio_free_tier', 'discover_card'] &&
+        d.status in ['active', 'paused', 'draft'];
+    }
+
+    function isValidNotification(d) {
+      return d.userId is string && d.userId.size() <= 128 &&
+        d.message is string && d.message.size() >= 1 && d.message.size() <= 300 &&
+        d.read is bool;
+    }
+
+    // Health check document (non-sensitive connectivity test)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin membership lookup (read-only by self or admin)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // Private user account records (PII restricted to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'tier', 'aiCredits']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'phoneNumber', 'authProvider', 'displayName', 'role', 'tier', 'aiCredits', 'createdAt', 'updatedAt']) &&
+        isValidUserPrivate(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'listener' &&
+        incoming().tier == 'free' &&
+        incoming().aiCredits == 15;
+      allow update: if isValidId(userId) && isValidUserPrivate(incoming()) && (
+        (isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().tier == existing().tier &&
+          incoming().aiCredits == existing().aiCredits &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+        isAdmin()
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Public non-PII profiles
+    match /user_profiles/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if isSignedIn();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll(['uid', 'displayName', 'role']) &&
+        incoming().keys().hasOnly(['uid', 'displayName', 'bio', 'role', 'updatedAt']) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'listener';
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) && (
+        (isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'updatedAt'])) ||
+        isAdmin()
+      );
+    }
+
+    // Artists directory
+    match /artists/{artistId} {
+      allow get: if isValidId(artistId);
+      allow list: if resource.data.verified == true || (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(artistId) && isSignedIn() &&
+        incoming().keys().hasAll(['ownerId', 'name', 'handle', 'verified']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'handle', 'location', 'bio', 'verified', 'createdAt']) &&
+        isValidArtist(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().verified == false;
+      allow update: if isValidId(artistId) && isValidArtist(incoming()) && (
+        (isSignedIn() && existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().verified == existing().verified &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'handle', 'location', 'bio'])) ||
+        isAdmin()
+      );
+    }
+
+    // Tracks catalog
+    match /tracks/{trackId} {
+      allow get: if isValidId(trackId) && (existing().approvalStatus == 'approved' || (isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin());
+      allow list: if resource.data.approvalStatus == 'approved' || (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(trackId) && isSignedIn() &&
+        incoming().keys().hasAll(['ownerId', 'title', 'artistName', 'genre', 'approvalStatus', 'sourceType']) &&
+        incoming().keys().hasOnly(['ownerId', 'title', 'artistName', 'genre', 'mood', 'region', 'durationSec', 'bpm', 'approvalStatus', 'sourceType', 'createdAt']) &&
+        isValidTrack(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().approvalStatus == 'pending';
+      allow update: if isValidId(trackId) && isValidTrack(incoming()) && (
+        (isSignedIn() && existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().approvalStatus == existing().approvalStatus &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'genre', 'mood', 'region', 'bpm'])) ||
+        isAdmin()
+      );
+      allow delete: if isValidId(trackId) && ((isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin());
+    }
+
+    // Albums
+    match /albums/{albumId} {
+      allow get: if isValidId(albumId);
+      allow list: if true;
+      allow create: if isValidId(albumId) && isSignedIn() &&
+        incoming().keys().hasAll(['ownerId', 'title', 'artistName', 'genre', 'year']) &&
+        incoming().keys().hasOnly(['ownerId', 'title', 'artistName', 'genre', 'year']) &&
+        isValidAlbum(incoming()) &&
+        incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(albumId) && isValidAlbum(incoming()) && (
+        (isSignedIn() && existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'genre', 'year'])) ||
+        isAdmin()
+      );
+    }
+
+    // Playlists (public or owner-private)
+    match /playlists/{playlistId} {
+      allow get: if isValidId(playlistId) && (
+        existing().visibility == 'public' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if resource.data.visibility == 'public' || (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(playlistId) && isSignedIn() &&
+        incoming().keys().hasAll(['ownerId', 'ownerName', 'name', 'visibility', 'collaborative', 'isAiGenerated', 'trackIds']) &&
+        incoming().keys().hasOnly(['ownerId', 'ownerName', 'name', 'description', 'mood', 'visibility', 'collaborative', 'isAiGenerated', 'trackIds', 'createdAt', 'updatedAt']) &&
+        isValidPlaylist(incoming()) &&
+        incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(playlistId) && isValidPlaylist(incoming()) && (
+        (isSignedIn() && existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'mood', 'visibility', 'collaborative', 'trackIds', 'updatedAt'])) ||
+        (isSignedIn() && existing().collaborative == true &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['trackIds', 'updatedAt'])) ||
+        isAdmin()
+      );
+      allow delete: if isValidId(playlistId) && ((isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin());
+    }
+
+    // Favorites
+    match /favorites/{favoriteId} {
+      allow get: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(favoriteId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'trackId']) &&
+        incoming().keys().hasOnly(['userId', 'trackId', 'createdAt']) &&
+        isValidFavorite(incoming()) &&
+        incoming().userId == request.auth.uid;
+      allow delete: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Listening History
+    match /listening_history/{historyId} {
+      allow get: if isValidId(historyId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(historyId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'trackId', 'trackTitle']) &&
+        incoming().keys().hasOnly(['userId', 'trackId', 'trackTitle', 'genre', 'playedAt']) &&
+        isValidHistory(incoming()) &&
+        incoming().userId == request.auth.uid;
+      allow delete: if isValidId(historyId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Followers
+    match /followers/{followId} {
+      allow get: if isValidId(followId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(followId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'artistId']) &&
+        incoming().keys().hasOnly(['userId', 'artistId', 'createdAt']) &&
+        isValidFollower(incoming()) &&
+        incoming().userId == request.auth.uid;
+      allow delete: if isValidId(followId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Comments
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if resource.data.trackId is string;
+      allow create: if isValidId(commentId) && isSignedIn() &&
+        incoming().keys().hasAll(['authorId', 'authorName', 'trackId', 'body']) &&
+        incoming().keys().hasOnly(['authorId', 'authorName', 'trackId', 'body', 'createdAt']) &&
+        isValidComment(incoming()) &&
+        incoming().authorId == request.auth.uid;
+      allow delete: if isValidId(commentId) && isSignedIn() && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // Subscriptions (owner read, admin write)
+    match /subscriptions/{subId} {
+      allow get: if isValidId(subId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Payments (owner read, admin write)
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Creator earnings (owner read, admin write)
+    match /creator_earnings/{earningId} {
+      allow get: if isValidId(earningId) && isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // AI Music & Lyric Generations (owner scoped)
+    match /music_generations/{genId} {
+      allow get: if isValidId(genId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(genId) && isSignedIn() &&
+        incoming().keys().hasAll(['ownerId', 'prompt', 'genre', 'kind', 'title']) &&
+        incoming().keys().hasOnly(['ownerId', 'prompt', 'genre', 'mood', 'kind', 'title', 'lyrics', 'createdAt']) &&
+        isValidMusicGeneration(incoming()) &&
+        incoming().ownerId == request.auth.uid;
+      allow delete: if isValidId(genId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // AI Credits ledger
+    match /ai_credits/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Advertisements (active ads readable, admin write)
+    match /advertisements/{adId} {
+      allow get: if isValidId(adId) && (existing().status == 'active' || isAdmin());
+      allow list: if resource.data.status == 'active' || isAdmin();
+      allow create, update: if isValidId(adId) && isAdmin() && isValidAd(incoming());
+      allow delete: if isValidId(adId) && isAdmin();
+    }
+
+    // Reports & Copyright Complaints
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) && isSignedIn() &&
+        incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status']) &&
+        incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'targetTitle', 'reason', 'status', 'createdAt']) &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open';
+      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(notifId) && isAdmin() && isValidNotification(incoming());
+      allow update: if isValidId(notifId) && isSignedIn() && existing().userId == request.auth.uid &&
+        isValidNotification(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+    }
+  }
+}

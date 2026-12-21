@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "User Private Account",
+      "description": "Private user account record containing PII and subscription state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phoneNumber": { "type": "string", "maxLength": 20, "pattern": "^\\+[1-9][0-9]{6,15}$" },
+        "authProvider": { "type": "string", "enum": ["google", "email", "phone"] },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["listener", "creator", "admin"] },
+        "tier": { "type": "string", "enum": ["free", "premium", "creator_pro"] },
+        "aiCredits": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "tier", "aiCredits"]
+    },
+    "UserProfile": {
+      "title": "Public User Profile",
+      "description": "Non-PII public listener or creator profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["listener", "creator", "admin"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role"]
+    },
+    "Artist": {
+      "title": "Artist",
+      "description": "Registered creator or independent artist profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "handle": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "handle", "verified"]
+    },
+    "Track": {
+      "title": "Track",
+      "description": "Authorized music track metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "artistName": { "type": "string", "maxLength": 120 },
+        "genre": { "type": "string", "maxLength": 60 },
+        "mood": { "type": "string", "maxLength": 60 },
+        "region": { "type": "string", "maxLength": 60 },
+        "durationSec": { "type": "integer" },
+        "bpm": { "type": "integer" },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "sourceType": { "type": "string", "enum": ["original_synth_demo", "uploaded_authorized", "ai_generated"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "artistName", "genre", "approvalStatus", "sourceType"]
+    },
+    "Album": {
+      "title": "Album",
+      "description": "Music album grouping.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "artistName": { "type": "string", "maxLength": 120 },
+        "genre": { "type": "string", "maxLength": 60 },
+        "year": { "type": "integer" }
+      },
+      "required": ["ownerId", "title", "artistName", "genre", "year"]
+    },
+    "Playlist": {
+      "title": "Playlist",
+      "description": "User or AI-generated playlist with bounded track ID list.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "mood": { "type": "string", "maxLength": 60 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "collaborative": { "type": "boolean" },
+        "isAiGenerated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "name", "visibility", "collaborative", "isAiGenerated"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "User liked track relation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "trackId"]
+    },
+    "ListeningHistory": {
+      "title": "Listening History",
+      "description": "User playback event record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackTitle": { "type": "string", "maxLength": 160 },
+        "genre": { "type": "string", "maxLength": 60 },
+        "playedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "trackId", "trackTitle"]
+    },
+    "Follower": {
+      "title": "Follower",
+      "description": "Listener following an artist.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "artistId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "artistId"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Community comment on a track.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "trackId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "body": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "trackId", "body"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "User subscription record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tier": { "type": "string", "enum": ["free", "premium", "creator_pro"] },
+        "status": { "type": "string", "enum": ["active", "canceled", "past_due"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tier", "status"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Verified payment receipt record (no card data stored).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planId": { "type": "string", "maxLength": 60 },
+        "orderId": { "type": "string", "maxLength": 120 },
+        "paymentId": { "type": "string", "maxLength": 120 },
+        "amountInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["verified", "failed", "refunded"] }
+      },
+      "required": ["userId", "planId", "orderId", "amountInr", "status"]
+    },
+    "CreatorEarning": {
+      "title": "Creator Earning",
+      "description": "Verified creator earnings ledger entry.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountInr": { "type": "number" },
+        "source": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "paid"] }
+      },
+      "required": ["creatorId", "amountInr", "source", "status"]
+    },
+    "MusicGeneration": {
+      "title": "Music Generation",
+      "description": "Saved AI Lyric Lab or Lyria generation entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "prompt": { "type": "string", "maxLength": 500 },
+        "genre": { "type": "string", "maxLength": 60 },
+        "mood": { "type": "string", "maxLength": 60 },
+        "kind": { "type": "string", "enum": ["audio_lyria", "lyrics_gemini"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "lyrics": { "type": "string", "maxLength": 5000 }
+      },
+      "required": ["ownerId", "prompt", "genre", "kind", "title"]
+    },
+    "AiCreditLedger": {
+      "title": "AI Credit Ledger",
+      "description": "User AI studio credit balance record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "balance": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "balance"]
+    },
+    "Advertisement": {
+      "title": "Advertisement",
+      "description": "Platform ad campaign entry managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "sponsor": { "type": "string", "maxLength": 120 },
+        "placement": { "type": "string", "enum": ["home_banner", "audio_free_tier", "discover_card"] },
+        "status": { "type": "string", "enum": ["active", "paused", "draft"] }
+      },
+      "required": ["title", "sponsor", "placement", "status"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Copyright or moderation complaint.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["track", "comment", "user", "copyright"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetTitle": { "type": "string", "maxLength": 160 },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "reviewing", "resolved"] }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "message": { "type": "string", "maxLength": 300 },
+        "read": { "type": "boolean" }
+      },
+      "required": ["userId", "message", "read"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user account records containing PII (owner/admin only)."
+    },
+    "/user_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public non-PII listener/creator profiles."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Admin role membership lookup documents."
+    },
+    "/artists/{artistId}": {
+      "schema": { "$ref": "#/entities/Artist" },
+      "description": "Public artist directory with creator-owned writes."
+    },
+    "/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/Track" },
+      "description": "Music catalog tracks (approved public read, creator create as pending)."
+    },
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/Album" },
+      "description": "Music albums."
+    },
+    "/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "User and AI-generated playlists."
+    },
+    "/favorites/{favoriteId}": {
+      "schema": { "$ref": "#/entities/Favorite" },
+      "description": "User favorite track relations."
+    },
+    "/listening_history/{historyId}": {
+      "schema": { "$ref": "#/entities/ListeningHistory" },
+      "description": "User listening history records."
+    },
+    "/followers/{followId}": {
+      "schema": { "$ref": "#/entities/Follower" },
+      "description": "Artist follow relations."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Track comments."
+    },
+    "/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "User subscription states."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Verified payment receipts."
+    },
+    "/creator_earnings/{earningId}": {
+      "schema": { "$ref": "#/entities/CreatorEarning" },
+      "description": "Creator earnings ledger."
+    },
+    "/music_generations/{genId}": {
+      "schema": { "$ref": "#/entities/MusicGeneration" },
+      "description": "Saved AI music and lyric generation history."
+    },
+    "/ai_credits/{userId}": {
+      "schema": { "$ref": "#/entities/AiCreditLedger" },
+      "description": "AI credit balance documents."
+    },
+    "/advertisements/{adId}": {
+      "schema": { "$ref": "#/entities/Advertisement" },
+      "description": "Advertisement campaigns managed by admins."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Copyright complaints and moderation reports."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SONARA AI",
+  "description": "Listen. Discover. Create. Experience. An AI-powered music streaming, discovery, songwriting, creator studio, and music community platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
