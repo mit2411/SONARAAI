@@ -115,11 +115,22 @@ export function LiveSearchBar({
   const [ytExternalUrl, setYtExternalUrl] = useState('');
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
   const [previewTrackId, setPreviewTrackId] = useState<string | null>(null);
+  const [videoQueryOverride, setVideoQueryOverride] = useState<string | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [plPickerId, setPlPickerId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const ytAbortRef = useRef<AbortController | null>(null);
+
+  const QUICK_SEARCHES = [
+    'Arijit Singh',
+    'Kesariya',
+    'Darshan Raval',
+    'Shreya Ghoshal',
+    'Punjabi Hits',
+    'Lo-Fi Chill',
+    'English Pop',
+  ];
 
   // Instant live autocomplete on every single character typed (200ms debounce)
   useEffect(() => {
@@ -131,6 +142,7 @@ export function LiveSearchBar({
       setYtVideos([]);
       setSelectedVideoId(null);
       setPreviewTrackId(null);
+      setVideoQueryOverride(null);
       setLoading(false);
       setYtLoading(false);
       setYtExternalUrl('');
@@ -140,6 +152,7 @@ export function LiveSearchBar({
     setLoading(true);
     setYtLoading(true);
     setDropdownOpen(true);
+    setVideoQueryOverride(null);
     setYtExternalUrl(`https://music.youtube.com/search?q=${encodeURIComponent(trimmed)}`);
 
     const timer = window.setTimeout(() => {
@@ -193,7 +206,7 @@ export function LiveSearchBar({
             setYtLoading(false);
           }
         });
-    }, 200);
+    }, 150);
 
     return () => window.clearTimeout(timer);
   }, [query, source, expandedResults]);
@@ -220,10 +233,10 @@ export function LiveSearchBar({
   };
 
   const sourceLabelText = (item: UnifiedMusicTrack) => {
-    if (item.source === 'audius') return 'Audius · Full';
-    if (item.source === 'openverse') return 'Jamendo CC · Full';
-    if (item.source === 'archive') return 'Archive PD/CC · Full';
-    return '30s Clip';
+    if (item.source === 'audius') return 'Full Audio · Audius';
+    if (item.source === 'openverse') return 'Full Audio · Jamendo CC';
+    if (item.source === 'archive') return 'Full Audio · Archive';
+    return '30s Clip · Full Video Ready';
   };
 
   const sourceAccentClass = (item: UnifiedMusicTrack) => {
@@ -379,15 +392,17 @@ export function LiveSearchBar({
     }
 
     // Live YouTube 16:9 Search Embed Frame (works directly on GitHub Pages with no API key required!)
-    const embedSearchUrl = buildYouTubeSearchEmbedUrl(trimmed);
+    const activeVideoQuery = videoQueryOverride || `${trimmed} official song`;
+    const embedSearchUrl = buildYouTubeSearchEmbedUrl(activeVideoQuery);
+    const activeYtHref = `https://music.youtube.com/search?q=${encodeURIComponent(activeVideoQuery)}`;
     const isPreviewPlaying = Boolean(previewTrack && currentTrackId === previewTrack.id && isPlaying);
     return (
       <div className="p-3.5 sm:p-4 space-y-3 bg-slate-50/70 dark:bg-[#090912]">
         <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-white/15 bg-black shadow-2xl">
           <iframe
-            key={trimmed}
+            key={activeVideoQuery}
             src={embedSearchUrl}
-            title={`YouTube video results for ${trimmed}`}
+            title={`YouTube video player for ${activeVideoQuery}`}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
@@ -398,10 +413,10 @@ export function LiveSearchBar({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-              {previewTrack ? previewTrack.title : trimmed}
+              {videoQueryOverride ? videoQueryOverride.replace(/\s+official song$/i, '') : previewTrack?.title || trimmed}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              YouTube Video Player · {ytLoading ? 'Checking channels...' : 'Live Search Embed'}
+              Full YouTube Video Player · {ytLoading ? 'Syncing video...' : 'Ready to play'}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -423,7 +438,7 @@ export function LiveSearchBar({
               </button>
             )}
             <a
-              href={ytHref}
+              href={activeYtHref || ytHref}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-medium transition-colors"
@@ -509,13 +524,15 @@ export function LiveSearchBar({
                 type="button"
                 onClick={() => {
                   setPreviewTrackId(item.id);
+                  setVideoQueryOverride(`${item.title} ${item.artist} official song`);
                   setPlaybackMode('video');
                 }}
-                aria-label={`Open video frame for ${item.title}`}
-                title="Switch to Video Frame"
-                className="h-9 w-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors shrink-0"
+                aria-label={`Play full video for ${item.title}`}
+                title="Play Full Video (YouTube Frame)"
+                className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg text-[11px] font-medium text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 transition-colors shrink-0"
               >
-                <VideoCamera size={16} weight="duotone" />
+                <VideoCamera size={14} weight="fill" />
+                <span className="hidden sm:inline">Video</span>
               </button>
               {onToggleLike && (
                 <button
@@ -619,6 +636,26 @@ export function LiveSearchBar({
           )}
         </div>
       </div>
+
+      {/* Quick one-tap suggestions when search bar is empty */}
+      {expandedResults && !query.trim() && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-1">Popular:</span>
+          {QUICK_SEARCHES.map((term) => (
+            <button
+              key={term}
+              type="button"
+              onClick={() => {
+                setQuery(term);
+                setDropdownOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11111c] text-slate-700 dark:text-slate-200 hover:border-cyan-500/50 hover:text-cyan-500 transition-colors whitespace-nowrap"
+            >
+              {term}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Interactive Audio/Video & Source Filter Controls */}
       {expandedResults && (

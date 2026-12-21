@@ -34,9 +34,70 @@ function decodeHtml(str: string): string {
     .trim();
 }
 
+const searchCache = new Map<string, { at: number; data: SearchResponse }>();
+const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+
 export function buildYouTubeSearchEmbedUrl(query: string): string {
   const clean = query.trim() || 'top music videos';
-  return `https://www.youtube-nocookie.com/embed?listType=search&list=${encodeURIComponent(clean)}&rel=0`;
+  return `https://www.youtube-nocookie.com/embed?listType=search&list=${encodeURIComponent(clean)}&rel=0&modestbranding=1&playsinline=1`;
+}
+
+function normalizeText(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function scoreTrackRelevance(track: UnifiedMusicTrack, rawQuery: string): number {
+  const q = normalizeText(rawQuery);
+  if (!q) return 0;
+  const title = normalizeText(track.title);
+  const artist = normalizeText(track.artist);
+  const haystack = `${title} ${artist}`;
+  const tokens = q.split(' ').filter((w) => w.length >= 2);
+
+  let score = 0;
+  if (title === q) score += 120;
+  else if (title.startsWith(q)) score += 90;
+  else if (title.includes(q)) score += 70;
+  if (artist === q) score += 85;
+  else if (artist.includes(q)) score += 55;
+
+  if (tokens.length > 0) {
+    let matched = 0;
+    for (const token of tokens) {
+      if (title.includes(token)) {
+        score += 20;
+        matched++;
+      } else if (artist.includes(token)) {
+        score += 14;
+        matched++;
+      } else if (haystack.includes(token)) {
+        score += 8;
+        matched++;
+      }
+    }
+    if (matched === tokens.length) score += 35;
+  }
+
+  // Slight boost to full-length free streams when relevance is close
+  if (track.isFullTrack) score += 12;
+  if (track.coverUrl) score += 4;
+  if (/\bringtone\b/i.test(track.title)) score -= 80;
+  return score;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise
+      .then((val) => {
+        clearTimeout(timer);
+        resolve(val);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(fallback);
+      });
+  });
 }
 
 export function buildYouTubeMusicUrl(query: string): string {
@@ -258,11 +319,18 @@ export async function searchMusicUnified(options: {
   country?: string;
   signal?: AbortSignal;
 }): Promise<SearchResponse> {
-  const { query, source = 'all', limit = 16, country = 'IN', signal } = options;
+  const { query, source = 'all', limit = 18, country = 'IN', signal } = options;
   const trimmed = query.trim();
   if (!trimmed) return { tracks: [] };
 
-  // 1) Try backend Express API when available
+  // Instant 0ms cache hit for repeated or backspaced queries
+  const cacheKey = `${source}|${country}|${limit}|${trimmed.toLowerCase()}`;
+  const cached = searchCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  // 1) Try backend Express API when available (skip immediately if previously 404 on static host)
   if (cachedBackendAvailable !== false) {
     try {
       const params = new URLSearchParams({
@@ -271,14 +339,26 @@ export async function searchMusicUnified(options: {
         limit: String(limit),
         country,
       });
-      const res = await fetch(`/api/music/search?${params.toString()}`, { signal });
-      if (isJsonResponse(res)) {
+      const res = await withTimeout(
+        fetch(`/api/music/search?${params.toString()}`, { signal }),
+        3500,
+        null as unknown as Response
+      );
+      if (res && isJsonResponse(res)) {
         cachedBackendAvailable = true;
         const data = (await res.json()) as SearchResponse;
         if (Array.isArray(data.tracks) && data.tracks.length > 0) {
-          return data;
+          const ranked = [...data.tracks].sort(
+            (a, b) => scoreTrackRelevance(b, trimmed) - scoreTrackRelevance(a, trimmed)
+          );
+          const payload = { ...data, tracks: ranked };
+          searchCache.set(cacheKey, { at: Date.now(), data: payload });
+          return payload;
         }
-      } else if (res.status === 404 || (res.headers.get('content-type') || '').includes('text/html')) {
+      } else if (
+        res &&
+        (res.status === 404 || (res.headers.get('content-type') || '').includes('text/html'))
+      ) {
         cachedBackendAvailable = false;
       }
     } catch (err) {
@@ -286,40 +366,69 @@ export async function searchMusicUnified(options: {
     }
   }
 
-  // 2) Direct browser CORS music search (works on GitHub Pages & any static host!)
+  // 2) Direct fast browser CORS music search (works 100% on GitHub Pages & any static host)
   const wantsAudius = source === 'all' || source === 'audius' || source === 'openverse';
   const wantsArchive = source === 'all' || source === 'archive';
   const wantsItunes = source === 'all' || source === 'itunes';
 
-  const [audius, archive, itunes] = await Promise.all([
-    wantsAudius ? fetchAudiusSearch(trimmed, Math.min(limit, 12), signal) : Promise.resolve([]),
-    wantsArchive ? fetchArchiveSearch(trimmed, Math.min(limit, 6), signal) : Promise.resolve([]),
-    wantsItunes ? fetchItunesSearch(trimmed, Math.min(limit, 12), country, signal) : Promise.resolve([]),
+  const [audius, itunes, archive] = await Promise.all([
+    wantsAudius
+      ? withTimeout(fetchAudiusSearch(trimmed, Math.min(limit, 16), signal), 3200, [])
+      : Promise.resolve([]),
+    wantsItunes
+      ? withTimeout(fetchItunesSearch(trimmed, Math.min(limit, 16), country, signal), 3200, [])
+      : Promise.resolve([]),
+    wantsArchive
+      ? withTimeout(
+          fetchArchiveSearch(trimmed, source === 'archive' ? Math.min(limit, 10) : 5, signal),
+          source === 'archive' ? 3500 : 1800,
+          []
+        )
+      : Promise.resolve([]),
   ]);
 
-  // Interleave full-length tracks (Audius/Archive) and official catalog matches (iTunes)
-  // so every search returns both exact studio songs and full-length playable streams.
-  const seen = new Set<string>();
-  const combined: UnifiedMusicTrack[] = [];
-  const pools = [itunes, audius, archive];
-  const maxLen = Math.max(itunes.length, audius.length, archive.length);
-  for (let i = 0; i < maxLen && combined.length < limit; i++) {
-    for (const pool of pools) {
-      const item = pool[i];
-      if (!item) continue;
-      const key = `${item.title.toLowerCase()}__${item.artist.toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      combined.push(item);
-      if (combined.length >= limit) break;
+  let relatedUsed = false;
+  let extraAudius: UnifiedMusicTrack[] = [];
+  let extraItunes: UnifiedMusicTrack[] = [];
+
+  // Multi-word / typo fallback: if fewer than 4 matches came back, retry using core keyword
+  if (audius.length + itunes.length + archive.length < 4) {
+    const words = normalizeText(trimmed)
+      .split(' ')
+      .filter((w) => w.length >= 3);
+    const fallbackQuery = words.length > 1 ? words[0] : '';
+    if (fallbackQuery) {
+      relatedUsed = true;
+      [extraAudius, extraItunes] = await Promise.all([
+        wantsAudius ? withTimeout(fetchAudiusSearch(fallbackQuery, 8, signal), 2500, []) : Promise.resolve([]),
+        wantsItunes ? withTimeout(fetchItunesSearch(fallbackQuery, 8, country, signal), 2500, []) : Promise.resolve([]),
+      ]);
     }
   }
 
-  return {
-    tracks: combined,
-    relatedUsed: combined.length > 0 && audius.length === 0 && archive.length === 0,
+  // Deduplicate identical titles (prevents duplicate Audius re-uploads) and rank by relevance
+  const seen = new Set<string>();
+  const allCandidates: UnifiedMusicTrack[] = [];
+  for (const item of [...itunes, ...audius, ...archive, ...extraAudius, ...extraItunes]) {
+    const normTitle = normalizeText(item.title);
+    const key = item.source === 'itunes' ? `it__${normTitle}__${normalizeText(item.artist)}` : `t__${normTitle}`;
+    if (!normTitle || seen.has(key)) continue;
+    seen.add(key);
+    allCandidates.push(item);
+  }
+
+  allCandidates.sort((a, b) => scoreTrackRelevance(b, trimmed) - scoreTrackRelevance(a, trimmed));
+
+  const payload: SearchResponse = {
+    tracks: allCandidates.slice(0, limit),
+    relatedUsed: relatedUsed || (allCandidates.length > 0 && audius.length === 0 && archive.length === 0),
     directClient: true,
   };
+
+  if (payload.tracks.length > 0) {
+    searchCache.set(cacheKey, { at: Date.now(), data: payload });
+  }
+  return payload;
 }
 
 export async function fetchTrendingFeed(
