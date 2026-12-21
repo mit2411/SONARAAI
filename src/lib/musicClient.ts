@@ -297,15 +297,22 @@ export async function searchMusicUnified(options: {
     wantsItunes ? fetchItunesSearch(trimmed, Math.min(limit, 12), country, signal) : Promise.resolve([]),
   ]);
 
-  // Prioritize full-length tracks first, then official 30s commercial previews so every search has rich results
+  // Interleave full-length tracks (Audius/Archive) and official catalog matches (iTunes)
+  // so every search returns both exact studio songs and full-length playable streams.
   const seen = new Set<string>();
   const combined: UnifiedMusicTrack[] = [];
-  for (const item of [...audius, ...archive, ...itunes]) {
-    const key = `${item.title.toLowerCase()}__${item.artist.toLowerCase()}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    combined.push(item);
-    if (combined.length >= limit) break;
+  const pools = [itunes, audius, archive];
+  const maxLen = Math.max(itunes.length, audius.length, archive.length);
+  for (let i = 0; i < maxLen && combined.length < limit; i++) {
+    for (const pool of pools) {
+      const item = pool[i];
+      if (!item) continue;
+      const key = `${item.title.toLowerCase()}__${item.artist.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(item);
+      if (combined.length >= limit) break;
+    }
   }
 
   return {

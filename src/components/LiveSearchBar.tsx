@@ -150,7 +150,7 @@ export function LiveSearchBar({
       searchMusicUnified({
         query: trimmed,
         source,
-        limit: expandedResults ? 24 : 12,
+        limit: expandedResults ? 30 : 18,
         country: 'IN',
         signal: ctrl.signal,
       })
