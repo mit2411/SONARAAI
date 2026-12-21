@@ -1,13 +1,19 @@
 import type { AdCampaignItem, Album, Artist, CommunityPost, Playlist, Track } from '../types/sonara';
+import heroSonaraBanner from '../assets/images/hero_sonara_banner_1797753297988.jpg';
+import albumMidnightMumbai from '../assets/images/album_midnight_mumbai_1797753298641.jpg';
+import albumAstralEchoes from '../assets/images/album_astral_echoes_1797753297756.jpg';
+import albumVelvetRaga from '../assets/images/album_velvet_raga_1797753299611.jpg';
+import albumNeonHorizon from '../assets/images/album_neon_horizon_1797753298422.jpg';
+import artistPortraitMain from '../assets/images/artist_portrait_main_1797753299709.jpg';
 
 // Exact generated assets from Phase 1 generate_image batch
-export const HERO_BANNER_IMG = '/src/assets/images/hero_sonara_banner_1797753297988.jpg';
+export const HERO_BANNER_IMG = heroSonaraBanner;
 export const ARTWORK = {
-  midnightMumbai: '/src/assets/images/album_midnight_mumbai_1797753298641.jpg',
-  astralEchoes: '/src/assets/images/album_astral_echoes_1797753297756.jpg',
-  velvetRaga: '/src/assets/images/album_velvet_raga_1797753299611.jpg',
-  neonHorizon: '/src/assets/images/album_neon_horizon_1797753298422.jpg',
-  artistMain: '/src/assets/images/artist_portrait_main_1797753299709.jpg',
+  midnightMumbai: albumMidnightMumbai,
+  astralEchoes: albumAstralEchoes,
+  velvetRaga: albumVelvetRaga,
+  neonHorizon: albumNeonHorizon,
+  artistMain: artistPortraitMain,
 };
 
 export const SAMPLE_ARTISTS: Artist[] = [
@@ -510,7 +516,7 @@ export const REGIONS: Array<{ id: string; label: string; highlight: string }> = 
   { id: 'East Asia', label: 'East Asia', highlight: 'Tokyo tape-loop lo-fi & neo-classical piano' },
 ];
 
-export const SONARA_LOGO_URL = '/assets/aistudio/music_logo_855f185c.png';
+export const SONARA_LOGO_URL = './assets/aistudio/music_logo_855f185c.png';
 
 export interface ArchiveSingerPreset {
   id: string;
