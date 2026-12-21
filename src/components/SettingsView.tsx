@@ -17,7 +17,6 @@ import {
   Sun,
   Trash,
   UserCircle,
-  YoutubeLogo,
 } from '@phosphor-icons/react';
 import type { AudioQuality, NavRoute, SubscriptionTier } from '../types/sonara';
 
@@ -32,13 +31,6 @@ interface ExternalAppConfig {
 }
 
 const OTHER_MUSIC_APPS: ExternalAppConfig[] = [
-  {
-    id: 'youtube_music',
-    name: 'YouTube Music',
-    subtitle: 'Official videos, live sessions & covers',
-    url: 'https://music.youtube.com',
-    accent: 'text-red-500',
-  },
   {
     id: 'apple_music',
     name: 'Apple Music',
@@ -469,11 +461,7 @@ export function SettingsView({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="h-9 w-9 rounded-lg bg-slate-200/70 dark:bg-white/[0.06] flex items-center justify-center shrink-0">
-                    {item.id === 'youtube_music' ? (
-                      <YoutubeLogo size={20} weight="fill" className={item.accent} />
-                    ) : (
-                      <MusicNotes size={18} weight="duotone" className={item.accent} />
-                    )}
+                    <MusicNotes size={18} weight="duotone" className={item.accent} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-medium truncate">{item.name}</div>

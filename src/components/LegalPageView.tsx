@@ -79,7 +79,7 @@ export function LegalPageView({ page, onSwitchPage, onBack }: LegalPageViewProps
             <section className="space-y-2">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">3. Third-Party Music Sources</h2>
               <p>
-                SONARA AI connects to authorized public music sources including Audius, Jamendo Creative Commons (via Openverse), Internet Archive (Public Domain and Creative Commons audio), official YouTube embeds, and the iTunes Search catalog. If you optionally connect your Spotify account, authorization tokens are stored securely on the server session and can be disconnected anytime from Settings.
+                SONARA AI connects to authorized public full-length music sources including Audius, Jamendo Creative Commons (via Openverse), and Internet Archive (Public Domain and Creative Commons audio). If you optionally connect your Spotify account, authorization tokens are stored securely on the server session and can be disconnected anytime from Settings.
               </p>
             </section>
 

@@ -426,7 +426,12 @@ export default function App() {
           country: 'IN',
         });
         const alt = (data.tracks || []).find(
-          (t) => t.audioUrl && t.id !== failedTrack.id && t.audioUrl !== failedTrack.audioUrl
+          (t) =>
+            t.audioUrl &&
+            t.isFullTrack &&
+            t.source !== 'itunes' &&
+            t.id !== failedTrack.id &&
+            t.audioUrl !== failedTrack.audioUrl
         );
         if (alt && alt.audioUrl) {
           const replacement: Track = {
@@ -434,17 +439,15 @@ export default function App() {
             id: alt.id,
             audioUrl: alt.audioUrl,
             coverUrl: alt.coverUrl || failedTrack.coverUrl,
-            durationSec: alt.isFullTrack ? alt.durationSec : 30,
+            durationSec: alt.durationSec > 0 ? alt.durationSec : failedTrack.durationSec,
             sourceType:
               alt.source === 'audius'
                 ? 'audius'
                 : alt.source === 'openverse'
                   ? 'openverse'
-                  : alt.source === 'archive'
-                    ? 'internet_archive'
-                    : 'itunes',
+                  : 'internet_archive',
             sourceTrackId: alt.sourceTrackId,
-            isFullTrack: alt.isFullTrack,
+            isFullTrack: true,
             licenseLabel: alt.licenseLabel,
           };
           setCurrentTrack(replacement);

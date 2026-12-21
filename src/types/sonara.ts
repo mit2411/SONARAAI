@@ -238,16 +238,6 @@ export interface UnifiedMusicTrack {
   externalUrl: string;
 }
 
-export interface YouTubeVideoResult {
-  videoId: string;
-  title: string;
-  channelTitle: string;
-  thumbnailUrl: string;
-  publishedAt: string;
-  watchUrl: string;
-  embedUrl: string;
-}
-
 export type AudioQuality = 'standard' | 'high';
 
 export interface PaymentRecord {

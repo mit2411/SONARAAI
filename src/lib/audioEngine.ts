@@ -186,7 +186,9 @@ class SonaraAudioEngine {
     if (startFromSec > 0) {
       this.htmlAudio.currentTime = startFromSec;
     }
-    void this.htmlAudio.play().catch((err) => {
+    void this.htmlAudio.play().catch((err: unknown) => {
+      const name = (err as { name?: string })?.name;
+      if (name === 'AbortError') return;
       console.error('Playback blocked or audio invalid:', err);
       this.isPlaying = false;
       this.onError?.('Tap Play again to start streaming this track.');

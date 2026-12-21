@@ -2,29 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowSquareOut,
   CircleNotch,
-  Headphones,
   Heart,
   MagnifyingGlass,
   Pause,
   Play,
   Plus,
-  VideoCamera,
   X,
-  YoutubeLogo,
 } from '@phosphor-icons/react';
 import type {
   MusicSourceId,
   Playlist,
   Track,
   UnifiedMusicTrack,
-  YouTubeVideoResult,
 } from '../types/sonara';
 import { ArtworkTile } from './ArtworkTile';
-import {
-  buildYouTubeSearchEmbedUrl,
-  searchMusicUnified,
-  searchYouTubeUnified,
-} from '../lib/musicClient';
+import { searchMusicUnified } from '../lib/musicClient';
 
 interface LiveSearchBarProps {
   currentTrackId: string | null;
@@ -36,7 +28,7 @@ interface LiveSearchBarProps {
   onToggleLike?: (trackId: string) => void;
   onAddTrackToPlaylist?: (playlistId: string, trackId: string) => void;
   onTrackLoaded?: (track: Track) => void;
-  /** When true, renders full grid/table of results beneath the input instead of only a dropdown */
+  /** When true, renders full list of results beneath the input instead of only a dropdown */
   expandedResults?: boolean;
   initialQuery?: string;
 }
@@ -47,9 +39,7 @@ export function unifiedToPlayableTrack(item: UnifiedMusicTrack): Track {
       ? 'audius'
       : item.source === 'openverse'
         ? 'openverse'
-        : item.source === 'archive'
-          ? 'internet_archive'
-          : 'itunes';
+        : 'internet_archive';
   return {
     id: item.id,
     title: item.title,
@@ -62,20 +52,18 @@ export function unifiedToPlayableTrack(item: UnifiedMusicTrack): Track {
         ? 'from-cyan-950 via-blue-950 to-slate-950'
         : item.source === 'openverse'
           ? 'from-indigo-950 via-purple-950 to-slate-950'
-          : item.source === 'archive'
-            ? 'from-emerald-950 via-teal-950 to-slate-950'
-            : 'from-blue-950 via-slate-900 to-indigo-950',
+          : 'from-emerald-950 via-teal-950 to-slate-950',
     genre: item.genre || 'Music',
-    mood: item.isFullTrack ? 'Full Song' : 'Preview',
+    mood: 'Full Song',
     region: 'Global',
-    durationSec: item.isFullTrack ? item.durationSec : 30,
+    durationSec: item.durationSec > 0 ? item.durationSec : 180,
     bpm: 100,
     plays: 50000,
     likes: 0,
     releaseDate: item.releaseDate || (item.year ? `${item.year}-01-01` : '2026-01-01'),
     sourceType,
     sourceTrackId: item.sourceTrackId,
-    isFullTrack: item.isFullTrack,
+    isFullTrack: true,
     externalUrl: item.externalUrl,
     audioUrl: item.audioUrl || undefined,
     licenseLabel: item.licenseLabel,
@@ -95,7 +83,7 @@ export function LiveSearchBar({
   isPlaying,
   favoriteTrackIds = [],
   playlists = [],
-  placeholder = 'Search any song, Arijit Singh, Darshan Raval, or global open hits...',
+  placeholder = 'Search any song, Arijit Singh, Darshan Raval, lofi, jazz...',
   onPlayTrack,
   onToggleLike,
   onAddTrackToPlaylist,
@@ -105,22 +93,13 @@ export function LiveSearchBar({
 }: LiveSearchBarProps) {
   const [query, setQuery] = useState(initialQuery);
   const [source, setSource] = useState<MusicSourceId>('all');
-  const [playbackMode, setPlaybackMode] = useState<'audio' | 'video'>('audio');
   const [results, setResults] = useState<UnifiedMusicTrack[]>([]);
   const [relatedUsed, setRelatedUsed] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [ytVideos, setYtVideos] = useState<YouTubeVideoResult[]>([]);
-  const [ytConfigured, setYtConfigured] = useState<boolean>(false);
-  const [ytLoading, setYtLoading] = useState(false);
-  const [ytExternalUrl, setYtExternalUrl] = useState('');
-  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
-  const [previewTrackId, setPreviewTrackId] = useState<string | null>(null);
-  const [videoQueryOverride, setVideoQueryOverride] = useState<string | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [plPickerId, setPlPickerId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const ytAbortRef = useRef<AbortController | null>(null);
 
   const QUICK_SEARCHES = [
     'Arijit Singh',
@@ -132,28 +111,19 @@ export function LiveSearchBar({
     'English Pop',
   ];
 
-  // Instant live autocomplete on every single character typed (200ms debounce)
+  // Instant live autocomplete on every character typed (150ms debounce)
   useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
       abortRef.current?.abort();
-      ytAbortRef.current?.abort();
       setResults([]);
-      setYtVideos([]);
-      setSelectedVideoId(null);
-      setPreviewTrackId(null);
-      setVideoQueryOverride(null);
+      setRelatedUsed(false);
       setLoading(false);
-      setYtLoading(false);
-      setYtExternalUrl('');
       return;
     }
 
     setLoading(true);
-    setYtLoading(true);
     setDropdownOpen(true);
-    setVideoQueryOverride(null);
-    setYtExternalUrl(`https://music.youtube.com/search?q=${encodeURIComponent(trimmed)}`);
 
     const timer = window.setTimeout(() => {
       abortRef.current?.abort();
@@ -168,12 +138,9 @@ export function LiveSearchBar({
         signal: ctrl.signal,
       })
         .then((data) => {
-          const next = data.tracks || [];
+          const next = (data.tracks || []).filter((t) => Boolean(t.audioUrl) && t.isFullTrack);
           setResults(next);
           setRelatedUsed(Boolean(data.relatedUsed));
-          setPreviewTrackId((prev) =>
-            prev && next.some((t) => t.id === prev) ? prev : next[0]?.id || null
-          );
           setLoading(false);
         })
         .catch((err) => {
@@ -181,29 +148,6 @@ export function LiveSearchBar({
             setResults([]);
             setRelatedUsed(false);
             setLoading(false);
-          }
-        });
-
-      // Parallel YouTube video search (uses official API when configured, or live YouTube embed frame on static hosts)
-      ytAbortRef.current?.abort();
-      const ytCtrl = new AbortController();
-      ytAbortRef.current = ytCtrl;
-
-      searchYouTubeUnified(trimmed, 6, ytCtrl.signal)
-        .then((data) => {
-          const vids = data.videos || [];
-          setYtConfigured(Boolean(data.configured));
-          setYtVideos(vids);
-          if (data.externalSearchUrl) setYtExternalUrl(data.externalSearchUrl);
-          setSelectedVideoId((prev) =>
-            prev && vids.some((v) => v.videoId === prev) ? prev : vids[0]?.videoId || null
-          );
-          setYtLoading(false);
-        })
-        .catch((err) => {
-          if (err?.name !== 'AbortError') {
-            setYtVideos([]);
-            setYtLoading(false);
           }
         });
     }, 150);
@@ -225,7 +169,9 @@ export function LiveSearchBar({
 
   const handlePlay = (item: UnifiedMusicTrack) => {
     if (!item.audioUrl) return;
-    const playableList = results.filter((r) => Boolean(r.audioUrl)).map(unifiedToPlayableTrack);
+    const playableList = results
+      .filter((r) => Boolean(r.audioUrl) && r.isFullTrack)
+      .map(unifiedToPlayableTrack);
     const chosen = playableList.find((t) => t.id === item.id) || unifiedToPlayableTrack(item);
     onTrackLoaded?.(chosen);
     onPlayTrack(chosen, playableList);
@@ -235,222 +181,13 @@ export function LiveSearchBar({
   const sourceLabelText = (item: UnifiedMusicTrack) => {
     if (item.source === 'audius') return 'Full Audio · Audius';
     if (item.source === 'openverse') return 'Full Audio · Jamendo CC';
-    if (item.source === 'archive') return 'Full Audio · Archive';
-    return '30s Clip · Full Video Ready';
+    return 'Full Audio · Archive';
   };
 
   const sourceAccentClass = (item: UnifiedMusicTrack) => {
     if (item.source === 'audius') return 'text-cyan-600 dark:text-cyan-300';
     if (item.source === 'openverse') return 'text-violet-600 dark:text-violet-300';
-    if (item.source === 'archive') return 'text-emerald-600 dark:text-emerald-300';
-    return 'text-blue-600 dark:text-blue-300';
-  };
-
-  const activeVideo =
-    ytVideos.find((v) => v.videoId === selectedVideoId) || ytVideos[0] || null;
-  const previewTrack =
-    results.find((r) => r.id === previewTrackId) || results[0] || null;
-
-  const renderModeToggle = (compact = false) => (
-    <div
-      className={`inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 shrink-0 ${
-        compact ? 'text-[11px]' : 'text-xs'
-      }`}
-      role="tablist"
-      aria-label="Playback mode"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={playbackMode === 'audio'}
-        onClick={() => setPlaybackMode('audio')}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap ${
-          playbackMode === 'audio'
-            ? 'bg-white dark:bg-[#19192b] text-slate-900 dark:text-white shadow-sm'
-            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-        }`}
-      >
-        <Headphones size={14} weight={playbackMode === 'audio' ? 'fill' : 'regular'} />
-        Audio
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={playbackMode === 'video'}
-        onClick={() => setPlaybackMode('video')}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap ${
-          playbackMode === 'video'
-            ? 'bg-red-600 text-white shadow-sm'
-            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-        }`}
-      >
-        <VideoCamera size={14} weight={playbackMode === 'video' ? 'fill' : 'regular'} />
-        Video
-      </button>
-    </div>
-  );
-
-  const renderVideoFrame = () => {
-    const trimmed = query.trim();
-    const ytHref =
-      ytExternalUrl ||
-      `https://music.youtube.com/search?q=${encodeURIComponent(trimmed)}`;
-
-    if (ytConfigured && activeVideo) {
-      return (
-        <div className="p-3.5 sm:p-4 space-y-3 bg-slate-50/70 dark:bg-[#090912]">
-          {/* Designed 16:9 Video Frame */}
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-white/15 bg-black shadow-2xl">
-            <iframe
-              key={activeVideo.videoId}
-              src={activeVideo.embedUrl}
-              title={activeVideo.title}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              className="h-full w-full border-0"
-            />
-          </div>
-
-          {/* Video Caption & Mode Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                {activeVideo.title}
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                {activeVideo.channelTitle} · Official YouTube Video
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {previewTrack?.audioUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    handlePlay(previewTrack);
-                    setPlaybackMode('audio');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-white/[0.06] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-medium text-slate-800 dark:text-white transition-colors"
-                >
-                  <Headphones size={14} weight="fill" className="text-cyan-500" />
-                  Audio Only
-                </button>
-              )}
-              <a
-                href={activeVideo.watchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-medium transition-colors"
-              >
-                <YoutubeLogo size={14} weight="fill" />
-                YouTube
-                <ArrowSquareOut size={12} />
-              </a>
-            </div>
-          </div>
-
-          {/* Compact video switcher strip */}
-          {ytVideos.length > 1 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-              {ytVideos.slice(0, 6).map((vid) => {
-                const selected = vid.videoId === activeVideo.videoId;
-                return (
-                  <button
-                    key={vid.videoId}
-                    type="button"
-                    onClick={() => setSelectedVideoId(vid.videoId)}
-                    className={`group text-left rounded-xl overflow-hidden border transition-all ${
-                      selected
-                        ? 'border-red-500 ring-1 ring-red-500/50 bg-red-500/5'
-                        : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#11111e] hover:border-red-400/50'
-                    }`}
-                  >
-                    <div className="relative aspect-video bg-black overflow-hidden">
-                      <img
-                        src={vid.thumbnailUrl}
-                        alt={vid.title}
-                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <span className="absolute inset-0 bg-black/25 group-hover:bg-black/40 flex items-center justify-center transition-colors">
-                        <Play size={18} weight="fill" className="text-white drop-shadow" />
-                      </span>
-                    </div>
-                    <div className="p-2">
-                      <div className="text-[11px] font-medium line-clamp-1 text-slate-900 dark:text-white">
-                        {vid.title}
-                      </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                        {vid.channelTitle}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      );
-    }
-
-    // Live YouTube 16:9 Search Embed Frame (works directly on GitHub Pages with no API key required!)
-    const activeVideoQuery = videoQueryOverride || `${trimmed} official song`;
-    const embedSearchUrl = buildYouTubeSearchEmbedUrl(activeVideoQuery);
-    const activeYtHref = `https://music.youtube.com/search?q=${encodeURIComponent(activeVideoQuery)}`;
-    const isPreviewPlaying = Boolean(previewTrack && currentTrackId === previewTrack.id && isPlaying);
-    return (
-      <div className="p-3.5 sm:p-4 space-y-3 bg-slate-50/70 dark:bg-[#090912]">
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-white/15 bg-black shadow-2xl">
-          <iframe
-            key={activeVideoQuery}
-            src={embedSearchUrl}
-            title={`YouTube video player for ${activeVideoQuery}`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            className="h-full w-full border-0"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-              {videoQueryOverride ? videoQueryOverride.replace(/\s+official song$/i, '') : previewTrack?.title || trimmed}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              Full YouTube Video Player · {ytLoading ? 'Syncing video...' : 'Ready to play'}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {previewTrack?.audioUrl && (
-              <button
-                type="button"
-                onClick={() => {
-                  handlePlay(previewTrack);
-                  setPlaybackMode('audio');
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-white/[0.06] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-medium text-slate-800 dark:text-white transition-colors"
-              >
-                {isPreviewPlaying ? (
-                  <Pause size={13} weight="fill" className="text-cyan-500" />
-                ) : (
-                  <Headphones size={13} weight="fill" className="text-cyan-500" />
-                )}
-                {isPreviewPlaying ? 'Pause Audio' : 'Audio Only'}
-              </button>
-            )}
-            <a
-              href={activeYtHref || ytHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-medium transition-colors"
-            >
-              <YoutubeLogo size={14} weight="fill" />
-              YouTube Music
-              <ArrowSquareOut size={12} />
-            </a>
-          </div>
-        </div>
-      </div>
-    );
+    return 'text-emerald-600 dark:text-emerald-300';
   };
 
   const renderRows = () => (
@@ -520,20 +257,6 @@ export function LiveSearchBar({
                   )}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setPreviewTrackId(item.id);
-                  setVideoQueryOverride(`${item.title} ${item.artist} official song`);
-                  setPlaybackMode('video');
-                }}
-                aria-label={`Play full video for ${item.title}`}
-                title="Play Full Video (YouTube Frame)"
-                className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg text-[11px] font-medium text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 transition-colors shrink-0"
-              >
-                <VideoCamera size={14} weight="fill" />
-                <span className="hidden sm:inline">Video</span>
-              </button>
               {onToggleLike && (
                 <button
                   type="button"
@@ -657,108 +380,78 @@ export function LiveSearchBar({
         </div>
       )}
 
-      {/* Interactive Audio/Video & Source Filter Controls */}
+      {/* Full-Length Audio Source Filter Tabs */}
       {expandedResults && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap gap-2">
-            {[
-              { id: 'all' as MusicSourceId, label: 'All Full Songs' },
-              { id: 'audius' as MusicSourceId, label: 'Audius' },
-              { id: 'openverse' as MusicSourceId, label: 'Jamendo CC' },
-              { id: 'archive' as MusicSourceId, label: 'Internet Archive' },
-              { id: 'itunes' as MusicSourceId, label: 'Official 30s Clips' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSource(tab.id)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
-                  source === tab.id
-                    ? 'border-cyan-400 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200'
-                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#11111c] text-slate-600 dark:text-slate-300 hover:border-cyan-500/40'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          {renderModeToggle(false)}
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: 'all' as MusicSourceId, label: 'All Full Songs' },
+            { id: 'audius' as MusicSourceId, label: 'Audius' },
+            { id: 'openverse' as MusicSourceId, label: 'Jamendo CC' },
+            { id: 'archive' as MusicSourceId, label: 'Internet Archive' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSource(tab.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+                source === tab.id
+                  ? 'border-cyan-400 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200'
+                  : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#11111c] text-slate-600 dark:text-slate-300 hover:border-cyan-500/40'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       )}
 
-      {/* Floating Instant Autocomplete Dropdown (header compact mode) */}
+      {/* Floating Instant Autocomplete Dropdown (header / home compact mode) */}
       {!expandedResults && dropdownOpen && query.trim().length > 0 && (
-        <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl border border-slate-200 dark:border-white/15 bg-white/98 dark:bg-[#0f0f1a]/98 backdrop-blur-xl shadow-2xl overflow-hidden z-50 max-h-[72vh] overflow-y-auto">
-          {/* Audio / Video Toggle Header */}
+        <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl border border-slate-200 dark:border-white/15 bg-white/98 dark:bg-[#0f0f1a]/98 backdrop-blur-xl shadow-2xl overflow-hidden z-50 max-h-[70vh] overflow-y-auto">
           <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-200/70 dark:border-white/10 bg-slate-50/90 dark:bg-[#121222]">
             <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
-              Results for &ldquo;{query.trim()}&rdquo;
+              Full-length songs for &ldquo;{query.trim()}&rdquo;
             </span>
-            {renderModeToggle(true)}
+            {results.length > 0 && (
+              <span className="text-[11px] font-medium text-cyan-600 dark:text-cyan-400 shrink-0">
+                {results.length} found
+              </span>
+            )}
           </div>
 
-          {playbackMode === 'video' ? (
-            <>
-              {renderVideoFrame()}
-              {results.length > 0 && (
-                <div className="border-t border-slate-200/70 dark:border-white/10">
-                  <div className="px-3.5 py-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Matching Full-Length Audio Tracks
-                  </div>
-                  {renderRows()}
-                </div>
-              )}
-            </>
-          ) : loading && results.length === 0 ? (
+          {loading && results.length === 0 ? (
             <div className="p-5 flex items-center gap-2.5 text-xs text-slate-400">
               <CircleNotch size={16} weight="bold" className="animate-spin text-cyan-400" />
-              Searching full songs for "{query}"...
+              Searching full-length songs for &ldquo;{query}&rdquo;...
             </div>
           ) : results.length === 0 ? (
             <div className="p-5 text-xs text-slate-400">
-              No matches found for "{query}". Try another song or switch to Video mode above.
+              No full-length tracks found for &ldquo;{query}&rdquo;. Try another artist, mood, or keyword.
             </div>
           ) : (
             <>
               {relatedUsed && (
                 <div className="px-3.5 py-2 text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200/70 dark:border-white/5">
-                  Showing exact matches plus closely related songs for &ldquo;{query.trim()}&rdquo;
+                  Showing exact matches plus closely related full-length songs for &ldquo;{query.trim()}&rdquo;
                 </div>
               )}
               {renderRows()}
             </>
           )}
-          <a
-            href={`https://music.youtube.com/search?q=${encodeURIComponent(query.trim())}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-t border-slate-200/70 dark:border-white/10 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-slate-100 dark:hover:bg-white/[0.04]"
-          >
-            <span className="inline-flex items-center gap-2 truncate">
-              <YoutubeLogo size={15} weight="fill" />
-              Search &ldquo;{query.trim()}&rdquo; on YouTube Music
-            </span>
-            <ArrowSquareOut size={13} className="shrink-0" />
-          </a>
         </div>
       )}
 
       {/* Inline Instant Results (Discover expanded mode) */}
       {expandedResults && query.trim().length > 0 && (
         <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e0e18] overflow-hidden">
-          {playbackMode === 'video' && (
-            <div className="border-b border-slate-200/70 dark:border-white/10">
-              {renderVideoFrame()}
-            </div>
-          )}
           {loading && results.length === 0 ? (
             <div className="p-6 flex items-center gap-2.5 text-sm text-slate-400">
               <CircleNotch size={18} weight="bold" className="animate-spin text-cyan-400" />
-              Searching Audius, Jamendo CC & Internet Archive for "{query}"...
+              Searching Audius, Jamendo CC & Internet Archive for &ldquo;{query}&rdquo;...
             </div>
           ) : results.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-400">
-              No songs matched "{query}". Try another keyword or switch source tab above.
+              No full-length songs matched &ldquo;{query}&rdquo;. Try another keyword or switch source tab above.
             </div>
           ) : (
             <>
@@ -770,18 +463,6 @@ export function LiveSearchBar({
               {renderRows()}
             </>
           )}
-          <a
-            href={`https://music.youtube.com/search?q=${encodeURIComponent(query.trim())}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-200/70 dark:border-white/10 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-slate-100 dark:hover:bg-white/[0.04]"
-          >
-            <span className="inline-flex items-center gap-2 truncate">
-              <YoutubeLogo size={16} weight="fill" />
-              Search &ldquo;{query.trim()}&rdquo; on YouTube Music
-            </span>
-            <ArrowSquareOut size={14} className="shrink-0" />
-          </a>
         </div>
       )}
     </div>

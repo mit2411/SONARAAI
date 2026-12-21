@@ -11,7 +11,6 @@ import type { Playlist, Track } from '../types/sonara';
 import { ArchiveSearchPanel } from './ArchiveSearchPanel';
 import { ArtworkTile } from './ArtworkTile';
 import { LiveSearchBar } from './LiveSearchBar';
-import { YouTubePanel } from './YouTubePanel';
 
 interface DiscoverViewProps {
   tracks: Track[];
@@ -82,9 +81,6 @@ export function DiscoverView({
           onTrackLoaded={onTrackLoaded}
         />
       </div>
-
-      {/* Official YouTube Music Videos */}
-      <YouTubePanel />
 
       {/* Live Internet Archive Full-Song Search */}
       <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0c15] p-5 md:p-6">
