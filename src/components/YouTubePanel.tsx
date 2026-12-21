@@ -8,14 +8,10 @@ import {
   YoutubeLogo,
 } from '@phosphor-icons/react';
 import type { YouTubeVideoResult } from '../types/sonara';
-
-interface YouTubeSearchResponse {
-  configured: boolean;
-  videos: YouTubeVideoResult[];
-  query?: string;
-  externalSearchUrl?: string;
-  error?: string;
-}
+import {
+  buildYouTubeSearchEmbedUrl,
+  searchYouTubeUnified,
+} from '../lib/musicClient';
 
 export function YouTubePanel() {
   const [query, setQuery] = useState('Arijit Singh');
@@ -35,21 +31,14 @@ export function YouTubePanel() {
     setSubmittedQuery(clean);
     setExternalUrl(`https://music.youtube.com/search?q=${encodeURIComponent(clean)}`);
     try {
-      const res = await fetch(
-        `/api/youtube/search?q=${encodeURIComponent(clean)}&limit=8`
-      );
-      const data = (await res.json()) as YouTubeSearchResponse;
+      const data = await searchYouTubeUnified(clean, 8);
       setConfigured(Boolean(data.configured));
       if (data.externalSearchUrl) setExternalUrl(data.externalSearchUrl);
-      if (!res.ok) {
-        setVideos([]);
-        setErrorMsg(data.error || 'Could not load YouTube videos right now.');
-      } else {
-        setVideos(data.videos || []);
-      }
+      setVideos(data.videos || []);
     } catch {
+      setConfigured(false);
       setVideos([]);
-      setErrorMsg('Unable to reach YouTube search right now.');
+      setErrorMsg(null);
     } finally {
       setLoading(false);
     }
@@ -127,23 +116,33 @@ export function YouTubePanel() {
       )}
 
       {!loading && configured === false && (
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-sm font-medium">Search &ldquo;{submittedQuery}&rdquo; on YouTube Music</div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Add a <span className="font-mono text-[11px]">YOUTUBE_API_KEY</span> secret to enable in-app official video playback here. Until then, open results directly on YouTube Music.
-            </p>
+        <div className="space-y-3">
+          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-white/15 bg-black shadow-xl">
+            <iframe
+              key={submittedQuery}
+              src={buildYouTubeSearchEmbedUrl(submittedQuery)}
+              title={`YouTube videos for ${submittedQuery}`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="w-full h-full border-0"
+            />
           </div>
-          <a
-            href={externalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors shrink-0"
-          >
-            <YoutubeLogo size={16} weight="fill" />
-            Search on YouTube Music
-            <ArrowSquareOut size={13} />
-          </a>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Playing YouTube search results for &ldquo;{submittedQuery}&rdquo; inside the player frame.
+            </p>
+            <a
+              href={externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors shrink-0"
+            >
+              <YoutubeLogo size={15} weight="fill" />
+              Open in YouTube Music
+              <ArrowSquareOut size={13} />
+            </a>
+          </div>
         </div>
       )}
 

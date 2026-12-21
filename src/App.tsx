@@ -45,6 +45,7 @@ import {
   SONARA_LOGO_URL,
 } from './data/catalog';
 import { audioEngine } from './lib/audioEngine';
+import { searchMusicUnified } from './lib/musicClient';
 import {
   ADMIN_EMAIL,
   auth,
@@ -418,28 +419,12 @@ export default function App() {
     async (failedTrack: Track) => {
       try {
         const cleanQuery = `${failedTrack.title} ${failedTrack.artistName}`.trim().slice(0, 80);
-        const res = await fetch(
-          `/api/music/search?q=${encodeURIComponent(cleanQuery)}&source=all&limit=5&country=IN`
-        );
-        if (!res.ok) throw new Error('fallback failed');
-        const data = (await res.json()) as {
-          tracks?: Array<{
-            id: string;
-            source: 'audius' | 'openverse' | 'itunes' | 'archive';
-            sourceTrackId: string;
-            title: string;
-            artist: string;
-            album: string;
-            coverUrl: string;
-            durationSec: number;
-            audioUrl: string | null;
-            isFullTrack: boolean;
-            genre: string;
-            year: string;
-            licenseLabel: string;
-            externalUrl: string;
-          }>;
-        };
+        const data = await searchMusicUnified({
+          query: cleanQuery,
+          source: 'all',
+          limit: 5,
+          country: 'IN',
+        });
         const alt = (data.tracks || []).find(
           (t) => t.audioUrl && t.id !== failedTrack.id && t.audioUrl !== failedTrack.audioUrl
         );

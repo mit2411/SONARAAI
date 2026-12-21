@@ -20,6 +20,11 @@ import type {
   YouTubeVideoResult,
 } from '../types/sonara';
 import { ArtworkTile } from './ArtworkTile';
+import {
+  buildYouTubeSearchEmbedUrl,
+  searchMusicUnified,
+  searchYouTubeUnified,
+} from '../lib/musicClient';
 
 interface LiveSearchBarProps {
   currentTrackId: string | null;
@@ -142,15 +147,13 @@ export function LiveSearchBar({
       const ctrl = new AbortController();
       abortRef.current = ctrl;
 
-      const params = new URLSearchParams({
-        q: trimmed,
+      searchMusicUnified({
+        query: trimmed,
         source,
-        limit: String(expandedResults ? 24 : 12),
+        limit: expandedResults ? 24 : 12,
         country: 'IN',
-      });
-
-      fetch(`/api/music/search?${params.toString()}`, { signal: ctrl.signal })
-        .then((res) => res.json() as Promise<{ tracks?: UnifiedMusicTrack[]; relatedUsed?: boolean }>)
+        signal: ctrl.signal,
+      })
         .then((data) => {
           const next = data.tracks || [];
           setResults(next);
@@ -168,22 +171,12 @@ export function LiveSearchBar({
           }
         });
 
-      // Parallel official YouTube video search for the 16:9 video frame
+      // Parallel YouTube video search (uses official API when configured, or live YouTube embed frame on static hosts)
       ytAbortRef.current?.abort();
       const ytCtrl = new AbortController();
       ytAbortRef.current = ytCtrl;
 
-      fetch(`/api/youtube/search?q=${encodeURIComponent(trimmed)}&limit=6`, {
-        signal: ytCtrl.signal,
-      })
-        .then(
-          (res) =>
-            res.json() as Promise<{
-              configured?: boolean;
-              videos?: YouTubeVideoResult[];
-              externalSearchUrl?: string;
-            }>
-        )
+      searchYouTubeUnified(trimmed, 6, ytCtrl.signal)
         .then((data) => {
           const vids = data.videos || [];
           setYtConfigured(Boolean(data.configured));
@@ -385,90 +378,62 @@ export function LiveSearchBar({
       );
     }
 
-    // Cinematic 16:9 Music Video Preview Frame (when YOUTUBE_API_KEY isn't configured yet or still loading)
+    // Live YouTube 16:9 Search Embed Frame (works directly on GitHub Pages with no API key required!)
+    const embedSearchUrl = buildYouTubeSearchEmbedUrl(trimmed);
     const isPreviewPlaying = Boolean(previewTrack && currentTrackId === previewTrack.id && isPlaying);
     return (
       <div className="p-3.5 sm:p-4 space-y-3 bg-slate-50/70 dark:bg-[#090912]">
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-white/15 bg-[#090912] shadow-2xl">
-          {previewTrack?.coverUrl && (
-            <img
-              src={previewTrack.coverUrl}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover blur-2xl scale-110 opacity-45"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/35" />
-
-          <div className="relative z-10 h-full flex flex-col justify-between p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/85">
-                <VideoCamera size={14} weight="fill" className="text-red-400" />
-                <span>Music Video Frame</span>
-              </div>
-              <span className="text-[11px] text-white/65 truncate max-w-[60%]">
-                {ytLoading ? 'Loading videos...' : trimmed}
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-end gap-4">
-              {previewTrack && (
-                <div className="hidden sm:block h-20 w-20 md:h-24 md:w-24 rounded-xl overflow-hidden border border-white/20 shadow-xl shrink-0">
-                  <ArtworkTile
-                    src={previewTrack.coverUrl}
-                    alt={previewTrack.title}
-                    gradient="from-cyan-950 via-violet-950 to-slate-950"
-                    className="h-full w-full"
-                  />
-                </div>
-              )}
-
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <h3 className="text-lg sm:text-xl font-display font-bold text-white truncate">
-                  {previewTrack ? previewTrack.title : `Watch "${trimmed}"`}
-                </h3>
-                <p className="text-xs text-slate-200/85 truncate">
-                  {previewTrack
-                    ? `${previewTrack.artist} · ${sourceLabelText(previewTrack)}`
-                    : 'Play full open-licensed audio or open official video on YouTube Music.'}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-2 pt-2">
-                  {previewTrack?.audioUrl && (
-                    <button
-                      type="button"
-                      onClick={() => handlePlay(previewTrack)}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-slate-950 hover:bg-slate-100 text-xs font-semibold transition-colors shadow"
-                    >
-                      {isPreviewPlaying ? (
-                        <Pause size={14} weight="fill" />
-                      ) : (
-                        <Play size={14} weight="fill" />
-                      )}
-                      {isPreviewPlaying ? 'Pause Full Audio' : 'Play Full Audio'}
-                    </button>
-                  )}
-                  <a
-                    href={ytHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors shadow"
-                  >
-                    <YoutubeLogo size={15} weight="fill" />
-                    Watch on YouTube Music
-                    <ArrowSquareOut size={13} />
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-white/15 bg-black shadow-2xl">
+          <iframe
+            key={trimmed}
+            src={embedSearchUrl}
+            title={`YouTube video results for ${trimmed}`}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="h-full w-full border-0"
+          />
         </div>
 
-        {!ytConfigured && !ytLoading && (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Add <span className="font-mono text-slate-700 dark:text-slate-200">YOUTUBE_API_KEY</span> in project secrets to stream official YouTube videos directly inside this frame. Full open-licensed audio plays right now.
-          </p>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+              {previewTrack ? previewTrack.title : trimmed}
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              YouTube Video Player · {ytLoading ? 'Checking channels...' : 'Live Search Embed'}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {previewTrack?.audioUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  handlePlay(previewTrack);
+                  setPlaybackMode('audio');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-white/[0.06] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-medium text-slate-800 dark:text-white transition-colors"
+              >
+                {isPreviewPlaying ? (
+                  <Pause size={13} weight="fill" className="text-cyan-500" />
+                ) : (
+                  <Headphones size={13} weight="fill" className="text-cyan-500" />
+                )}
+                {isPreviewPlaying ? 'Pause Audio' : 'Audio Only'}
+              </button>
+            )}
+            <a
+              href={ytHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-medium transition-colors"
+            >
+              <YoutubeLogo size={14} weight="fill" />
+              YouTube Music
+              <ArrowSquareOut size={12} />
+            </a>
+          </div>
+        </div>
       </div>
     );
   };

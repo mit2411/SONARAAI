@@ -25,6 +25,7 @@ import type {
 } from '../types/sonara';
 import { ArtworkTile } from './ArtworkTile';
 import { LiveSearchBar, unifiedToPlayableTrack } from './LiveSearchBar';
+import { fetchNewReleasesFeed, fetchTrendingFeed } from '../lib/musicClient';
 
 interface HomeViewProps {
   tracks: Track[];
@@ -122,39 +123,28 @@ export function HomeView({
       if (force) setRefreshing(true);
       else setLoadingTrending(true);
 
-      const newUrl = force
-        ? '/api/music/new-releases?limit=8&force=1'
-        : '/api/music/new-releases?limit=8';
-
-      const [newRes, arijitRes, darshanRes, globalRes, studioRes] = await Promise.all([
-        fetch(newUrl)
-          .then((r) => r.json() as Promise<{ tracks?: UnifiedMusicTrack[]; lastUpdated?: string }>)
-          .catch(() => ({ tracks: [], lastUpdated: undefined })),
-        fetch('/api/music/trending?artist=Arijit+Singh&limit=8')
-          .then((r) => r.json() as Promise<{ tracks?: UnifiedMusicTrack[] }>)
-          .catch(() => ({ tracks: [] })),
-        fetch('/api/music/trending?artist=Darshan+Raval&limit=8')
-          .then((r) => r.json() as Promise<{ tracks?: UnifiedMusicTrack[] }>)
-          .catch(() => ({ tracks: [] })),
-        fetch('/api/music/trending?artist=worldwide&limit=8')
-          .then((r) => r.json() as Promise<{ tracks?: UnifiedMusicTrack[] }>)
-          .catch(() => ({ tracks: [] })),
-        fetch('/api/music/trending?artist=openverse&limit=8')
-          .then((r) => r.json() as Promise<{ tracks?: UnifiedMusicTrack[] }>)
-          .catch(() => ({ tracks: [] })),
+      const [newRes, arijitList, darshanList, globalList, studioList] = await Promise.all([
+        fetchNewReleasesFeed(8, force).catch(() => ({
+          tracks: [] as UnifiedMusicTrack[],
+          lastUpdated: new Date().toISOString(),
+        })),
+        fetchTrendingFeed('Arijit Singh', 8).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('Darshan Raval', 8).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('worldwide', 8).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('openverse', 8).catch(() => [] as UnifiedMusicTrack[]),
       ]);
 
       const freshNew = newRes.tracks || [];
       setNewReleases(freshNew);
-      setArijitTracks(arijitRes.tracks || []);
-      setDarshanTracks(darshanRes.tracks || []);
-      setGlobalTracks(globalRes.tracks || []);
-      setStudioTracks(studioRes.tracks || []);
+      setArijitTracks(arijitList);
+      setDarshanTracks(darshanList);
+      setGlobalTracks(globalList);
+      setStudioTracks(studioList);
       setLastUpdated(newRes.lastUpdated || new Date().toISOString());
       setLoadingTrending(false);
       setRefreshing(false);
 
-      const seedPool = freshNew.length > 0 ? freshNew : arijitRes.tracks || [];
+      const seedPool = freshNew.length > 0 ? freshNew : arijitList;
       if (seedPool.length > 0 && onSeedInitialQueue) {
         onSeedInitialQueue(seedPool.filter((t) => Boolean(t.audioUrl)).map(unifiedToPlayableTrack));
       }

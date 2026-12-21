@@ -1,4 +1,5 @@
 import type { SynthProfile, Track } from '../types/sonara';
+import { refreshDirectStreamUrl } from './musicClient';
 
 /**
  * Dual-mode audio engine for SONARA AI:
@@ -123,13 +124,11 @@ class SonaraAudioEngine {
 
     this.retriedTrackIds.add(track.id);
     try {
-      const res = await fetch(`/api/music/stream/${source}/${encodeURIComponent(rawId)}`);
-      if (!res.ok) return false;
-      const data = (await res.json()) as { audioUrl?: string };
-      if (!data.audioUrl) return false;
-      track.audioUrl = data.audioUrl;
+      const nextUrl = await refreshDirectStreamUrl(source, rawId);
+      if (!nextUrl) return false;
+      track.audioUrl = nextUrl;
       if (this.currentTrack?.id === track.id && this.htmlAudio) {
-        this.htmlAudio.src = data.audioUrl;
+        this.htmlAudio.src = nextUrl;
         this.htmlAudio.volume = this.volume;
         this.htmlAudio.playbackRate = this.playbackRate;
         this.isPlaying = true;
