@@ -118,15 +118,17 @@ export function PlayerBar({
       ? 'Full Stream · Audius'
       : currentTrack.sourceType === 'openverse'
         ? 'Full Stream · Jamendo CC'
-        : currentTrack.sourceType === 'itunes'
-          ? 'Official 30s Preview'
-          : currentTrack.sourceType === 'internet_archive'
-            ? `Internet Archive · ${currentTrack.licenseLabel || 'Free & Legal'}`
-            : currentTrack.sourceType === 'ai_generated'
-              ? 'Studio audio'
-              : currentTrack.sourceType === 'uploaded_authorized'
-                ? 'Authorized audio'
-                : 'Original demo';
+        : currentTrack.sourceType === 'radio'
+          ? `Live 24/7 · ${currentTrack.licenseLabel || 'Free Radio'}`
+          : currentTrack.sourceType === 'itunes'
+            ? 'Official 30s Preview'
+            : currentTrack.sourceType === 'internet_archive'
+              ? `Internet Archive · ${currentTrack.licenseLabel || 'Free & Legal'}`
+              : currentTrack.sourceType === 'ai_generated'
+                ? 'Studio audio'
+                : currentTrack.sourceType === 'uploaded_authorized'
+                  ? 'Authorized audio'
+                  : 'Original demo';
   const SPEED_STEPS = [0.75, 1, 1.25, 1.5];
   const nextSpeed = () => {
     if (!onChangePlaybackRate) return;
@@ -280,9 +282,9 @@ export function PlayerBar({
                       }}
                     />
                     <div className="flex justify-between mt-2 text-xs font-mono tabular-nums text-slate-400">
-                      <span>{fmtTime(progress)}</span>
+                      <span>{currentTrack.sourceType === 'radio' ? 'LIVE' : fmtTime(progress)}</span>
                       <span>{isPremium ? 'Unlimited skips' : `${skipsRemaining} skips left`}</span>
-                      <span>{fmtTime(duration)}</span>
+                      <span>{currentTrack.sourceType === 'radio' ? '24/7' : fmtTime(duration)}</span>
                     </div>
                   </div>
 
@@ -541,23 +543,24 @@ export function PlayerBar({
             </div>
             <div className="hidden md:flex items-center gap-2.5 w-full mt-1">
               <span className="text-[11px] font-mono tabular-nums text-slate-400 w-9 text-right">
-                {fmtTime(progress)}
+                {currentTrack.sourceType === 'radio' ? 'LIVE' : fmtTime(progress)}
               </span>
               <input
                 type="range"
                 min={0}
-                max={duration || 1}
-                value={progress}
+                max={currentTrack.sourceType === 'radio' ? 1 : duration || 1}
+                value={currentTrack.sourceType === 'radio' ? 1 : progress}
+                disabled={currentTrack.sourceType === 'radio'}
                 onChange={(e) => onSeek(Number(e.target.value))}
                 aria-label="Seek audio position"
                 className="sonara-range flex-1"
                 style={{
-                  background: `linear-gradient(to right, #3b82f6 ${pct}%, rgba(148,163,184,0.3) ${pct}%)`,
+                  background: `linear-gradient(to right, #3b82f6 ${currentTrack.sourceType === 'radio' ? 100 : pct}%, rgba(148,163,184,0.3) ${currentTrack.sourceType === 'radio' ? 100 : pct}%)`,
                   borderRadius: '9999px',
                 }}
               />
               <span className="text-[11px] font-mono tabular-nums text-slate-400 w-9">
-                {fmtTime(duration)}
+                {currentTrack.sourceType === 'radio' ? '24/7' : fmtTime(duration)}
               </span>
             </div>
           </div>

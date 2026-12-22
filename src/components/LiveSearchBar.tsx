@@ -39,7 +39,9 @@ export function unifiedToPlayableTrack(item: UnifiedMusicTrack): Track {
       ? 'audius'
       : item.source === 'openverse'
         ? 'openverse'
-        : 'internet_archive';
+        : item.source === 'radio'
+          ? 'radio'
+          : 'internet_archive';
   return {
     id: item.id,
     title: item.title,
@@ -52,15 +54,17 @@ export function unifiedToPlayableTrack(item: UnifiedMusicTrack): Track {
         ? 'from-cyan-950 via-blue-950 to-slate-950'
         : item.source === 'openverse'
           ? 'from-indigo-950 via-purple-950 to-slate-950'
-          : 'from-emerald-950 via-teal-950 to-slate-950',
+          : item.source === 'radio'
+            ? 'from-amber-950 via-orange-950 to-slate-950'
+            : 'from-emerald-950 via-teal-950 to-slate-950',
     genre: item.genre || 'Music',
-    mood: 'Full Song',
+    mood: item.source === 'radio' ? 'Live 24/7' : 'Full Song',
     region: 'Global',
-    durationSec: item.durationSec > 0 ? item.durationSec : 180,
+    durationSec: item.source === 'radio' ? 0 : item.durationSec > 0 ? item.durationSec : 180,
     bpm: 100,
     plays: 50000,
     likes: 0,
-    releaseDate: item.releaseDate || (item.year ? `${item.year}-01-01` : '2026-01-01'),
+    releaseDate: item.releaseDate || (item.year && item.year !== 'LIVE' ? `${item.year}-01-01` : '2026-01-01'),
     sourceType,
     sourceTrackId: item.sourceTrackId,
     isFullTrack: true,
@@ -189,12 +193,14 @@ export function LiveSearchBar({
   const sourceLabelText = (item: UnifiedMusicTrack) => {
     if (item.source === 'audius') return 'Full Audio · Audius';
     if (item.source === 'openverse') return 'Full Audio · Jamendo CC';
+    if (item.source === 'radio') return item.licenseLabel?.includes('SomaFM') ? 'Live 24/7 · SomaFM' : 'Live 24/7 · Radio';
     return 'Full Audio · Archive';
   };
 
   const sourceAccentClass = (item: UnifiedMusicTrack) => {
     if (item.source === 'audius') return 'text-cyan-600 dark:text-cyan-300';
     if (item.source === 'openverse') return 'text-violet-600 dark:text-violet-300';
+    if (item.source === 'radio') return 'text-amber-600 dark:text-amber-300';
     return 'text-emerald-600 dark:text-emerald-300';
   };
 
@@ -249,7 +255,7 @@ export function LiveSearchBar({
 
             <div className="flex items-center gap-2 shrink-0">
               <span className="hidden md:inline text-[11px] font-mono tabular-nums text-slate-400 w-10 text-right">
-                {fmtTime(item.durationSec)}
+                {item.source === 'radio' ? 'LIVE' : fmtTime(item.durationSec)}
               </span>
               {item.audioUrl && (
                 <button
@@ -392,8 +398,9 @@ export function LiveSearchBar({
       {expandedResults && (
         <div className="flex flex-wrap gap-2">
           {[
-            { id: 'all' as MusicSourceId, label: 'All Full Songs' },
+            { id: 'all' as MusicSourceId, label: 'All Free Audio' },
             { id: 'audius' as MusicSourceId, label: 'Audius' },
+            { id: 'radio' as MusicSourceId, label: 'Live 24/7 Radio' },
             { id: 'openverse' as MusicSourceId, label: 'Jamendo CC' },
             { id: 'archive' as MusicSourceId, label: 'Internet Archive' },
           ].map((tab) => (

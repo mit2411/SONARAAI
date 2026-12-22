@@ -10,6 +10,7 @@ import {
 import type { Playlist, Track } from '../types/sonara';
 import { ArchiveSearchPanel } from './ArchiveSearchPanel';
 import { ArtworkTile } from './ArtworkTile';
+import { GlobalRadioPanel } from './GlobalRadioPanel';
 import { LiveSearchBar } from './LiveSearchBar';
 
 interface DiscoverViewProps {
@@ -79,6 +80,17 @@ export function DiscoverView({
           onToggleLike={onToggleLike}
           onAddTrackToPlaylist={onAddTrackToPlaylist}
           onTrackLoaded={onTrackLoaded}
+        />
+      </div>
+
+      {/* Live 24/7 Worldwide Music Channels (Radio Browser + SomaFM) */}
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e0e18] p-5 md:p-6">
+        <GlobalRadioPanel
+          currentTrackId={currentTrackId}
+          isPlaying={isPlaying}
+          onPlayTrack={onPlayTrack}
+          onTrackLoaded={onTrackLoaded}
+          limit={16}
         />
       </div>
 

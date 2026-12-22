@@ -24,8 +24,13 @@ import type {
   UnifiedMusicTrack,
 } from '../types/sonara';
 import { ArtworkTile } from './ArtworkTile';
+import { GlobalRadioPanel } from './GlobalRadioPanel';
 import { LiveSearchBar, unifiedToPlayableTrack } from './LiveSearchBar';
-import { fetchNewReleasesFeed, fetchTrendingFeed } from '../lib/musicClient';
+import {
+  fetchMoreAudiusSongs,
+  fetchNewReleasesFeed,
+  fetchTrendingFeed,
+} from '../lib/musicClient';
 
 interface HomeViewProps {
   tracks: Track[];
@@ -85,6 +90,7 @@ function formatUpdatedClock(iso: string | null): string {
 function shortSourceName(src: UnifiedMusicTrack['source']): string {
   if (src === 'audius') return 'Audius';
   if (src === 'openverse') return 'Jamendo CC';
+  if (src === 'radio') return 'Live 24/7';
   if (src === 'archive') return 'Archive PD/CC';
   return 'Clip';
 }
@@ -112,11 +118,38 @@ export function HomeView({
   const [darshanTracks, setDarshanTracks] = useState<UnifiedMusicTrack[]>([]);
   const [globalTracks, setGlobalTracks] = useState<UnifiedMusicTrack[]>([]);
   const [studioTracks, setStudioTracks] = useState<UnifiedMusicTrack[]>([]);
+  const [extraCatalog, setExtraCatalog] = useState<UnifiedMusicTrack[]>([]);
+  const [catalogOffset, setCatalogOffset] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loadingTrending, setLoadingTrending] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [plPickerTrackId, setPlPickerTrackId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<FeedFilter>('all');
+
+  const handleLoadMoreSongs = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const nextBatch = await fetchMoreAudiusSongs({ offset: catalogOffset, limit: 16 });
+      const existingIds = new Set([
+        ...newReleases.map((t) => t.id),
+        ...arijitTracks.map((t) => t.id),
+        ...darshanTracks.map((t) => t.id),
+        ...studioTracks.map((t) => t.id),
+        ...globalTracks.map((t) => t.id),
+        ...extraCatalog.map((t) => t.id),
+      ]);
+      const fresh = nextBatch.filter((t) => t.audioUrl && !existingIds.has(t.id)).slice(0, 12);
+      if (fresh.length > 0) {
+        setExtraCatalog((prev) => [...prev, ...fresh]);
+        onSeedInitialQueue?.(fresh.map(unifiedToPlayableTrack));
+      }
+      setCatalogOffset((prev) => prev + 16);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const loadCatalogFeeds = useCallback(
     async (force = false) => {
@@ -704,6 +737,40 @@ export function HomeView({
           globalTracks,
           'from-cyan-950 via-blue-950 to-slate-950'
         )}
+
+      {/* Endless Load More Full Songs */}
+      {extraCatalog.length > 0 &&
+        renderTrackSection(
+          `More Free Full-Length Songs (${extraCatalog.length} loaded)`,
+          'Keep tapping Load More below to explore all-time popular songs from every genre.',
+          extraCatalog,
+          'from-blue-950 via-slate-900 to-slate-950'
+        )}
+
+      <div className="flex justify-center">
+        <button
+          type="button"
+          onClick={() => void handleLoadMoreSongs()}
+          disabled={loadingMore}
+          className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-200 text-xs font-semibold transition-all disabled:opacity-60"
+        >
+          {loadingMore ? (
+            <CircleNotch size={15} weight="bold" className="animate-spin" />
+          ) : (
+            <ArrowsClockwise size={15} weight="bold" />
+          )}
+          {loadingMore ? 'Loading more full songs...' : 'Load More Full Songs'}
+        </button>
+      </div>
+
+      {/* Live 24/7 Worldwide Radio & Ad-Free SomaFM */}
+      <GlobalRadioPanel
+        currentTrackId={currentTrackId}
+        isPlaying={isPlaying}
+        onPlayTrack={onPlayTrack}
+        onTrackLoaded={onTrackLoaded}
+        limit={12}
+      />
 
       {/* Recently Played */}
       {recentlyPlayed.length > 0 && (

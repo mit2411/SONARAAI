@@ -4,6 +4,10 @@ const AUDIUS_API_HOSTS = [
   'https://api.audius.co/v1',
   'https://discoveryprovider.audius.co/v1',
 ];
+const RADIO_BROWSER_HOSTS = [
+  'https://all.api.radio-browser.info',
+  'https://de1.api.radio-browser.info',
+];
 const AUDIUS_APP_NAME = 'SONARA_AI';
 
 interface SearchResponse {
@@ -20,13 +24,9 @@ function getAudiusBase(offset = 0): string {
 }
 
 function isFullPlayableTrack(track: UnifiedMusicTrack | null | undefined): track is UnifiedMusicTrack {
-  return Boolean(
-    track &&
-      track.audioUrl &&
-      track.isFullTrack &&
-      track.source !== 'itunes' &&
-      (track.durationSec <= 0 || track.durationSec >= 40)
-  );
+  if (!track || !track.audioUrl || !track.isFullTrack || track.source === 'itunes') return false;
+  if (track.source === 'radio') return track.audioUrl.startsWith('https://');
+  return track.durationSec <= 0 || track.durationSec >= 40;
 }
 
 function isJsonResponse(res: Response): boolean {
@@ -171,12 +171,14 @@ async function fetchAudiusSearch(
   query: string,
   limit: number,
   signal?: AbortSignal,
-  sortMethod?: 'relevant' | 'recent' | 'popular'
+  sortMethod?: 'relevant' | 'recent' | 'popular',
+  offset = 0
 ): Promise<UnifiedMusicTrack[]> {
   try {
     const sortParam = sortMethod ? `&sort_method=${sortMethod}` : '';
+    const offsetParam = offset > 0 ? `&offset=${offset}` : '';
     const result = await fetchAudiusJson(
-      `/tracks/search?query=${encodeURIComponent(query)}&limit=${limit}${sortParam}&app_name=${AUDIUS_APP_NAME}`,
+      `/tracks/search?query=${encodeURIComponent(query)}&limit=${limit}${sortParam}${offsetParam}&app_name=${AUDIUS_APP_NAME}`,
       signal
     );
     if (!result?.data) return [];
@@ -187,6 +189,219 @@ async function fetchAudiusSearch(
     if ((err as { name?: string })?.name === 'AbortError') throw err;
     return [];
   }
+}
+
+export async function fetchMoreAudiusSongs(options: {
+  offset?: number;
+  limit?: number;
+  genre?: string;
+  signal?: AbortSignal;
+}): Promise<UnifiedMusicTrack[]> {
+  const { offset = 0, limit = 16, genre, signal } = options;
+  try {
+    const genreParam = genre ? `&genre=${encodeURIComponent(genre)}` : '';
+    const result = await fetchAudiusJson(
+      `/tracks/trending?time=allTime&limit=${limit}&offset=${offset}${genreParam}&app_name=${AUDIUS_APP_NAME}`,
+      signal
+    );
+    if (!result?.data) return [];
+    const mapped = result.data
+      .map((t) => mapAudiusTrack(t, result.baseUrl))
+      .filter((t): t is UnifiedMusicTrack => Boolean(t));
+    return dedupeAndRank(mapped, '', limit);
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') throw err;
+    return [];
+  }
+}
+
+interface RadioBrowserStation {
+  stationuuid?: string;
+  name?: string;
+  url_resolved?: string;
+  url?: string;
+  favicon?: string;
+  tags?: string;
+  country?: string;
+  codec?: string;
+  bitrate?: number;
+  lastcheckok?: number;
+  homepage?: string;
+}
+
+function mapRadioStation(s: RadioBrowserStation): UnifiedMusicTrack | null {
+  const streamUrl = (s.url_resolved || s.url || '').trim();
+  const title = (s.name || '').trim();
+  if (!s.stationuuid || !title || !streamUrl.startsWith('https://')) return null;
+  if (s.lastcheckok === 0) return null;
+  if (/\.(m3u8|pls|asx)(\?|$)/i.test(streamUrl)) return null;
+  const codec = (s.codec || '').toUpperCase();
+  if (codec && !['MP3', 'AAC', 'AAC+', 'OGG', 'OPUS', 'UNKNOWN', ''].includes(codec)) return null;
+  // Clean overly long station titles
+  const cleanTitle = decodeHtml(title.split('||')[0].trim().slice(0, 64));
+  if (!cleanTitle) return null;
+  const tags = (s.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+  const genre = tags[0]
+    ? tags[0].charAt(0).toUpperCase() + tags[0].slice(1, 24)
+    : 'Live Radio';
+  const brLabel = s.bitrate && s.bitrate > 0 ? `${s.bitrate} kbps` : 'Live';
+  return {
+    id: `rb_${s.stationuuid}`,
+    source: 'radio',
+    sourceTrackId: s.stationuuid,
+    title: cleanTitle,
+    artist: s.country ? `${s.country} · ${brLabel}` : `Global Radio · ${brLabel}`,
+    album: 'Live 24/7 Stream',
+    coverUrl: s.favicon && s.favicon.startsWith('https://') ? s.favicon : '',
+    durationSec: 0,
+    audioUrl: streamUrl,
+    isFullTrack: true,
+    genre,
+    year: 'LIVE',
+    licenseLabel: 'Free Live Broadcast',
+    externalUrl: s.homepage && s.homepage.startsWith('https://') ? s.homepage : streamUrl,
+  };
+}
+
+export async function fetchRadioBrowserStations(
+  query: string,
+  limit = 16,
+  signal?: AbortSignal,
+  mode: 'tag' | 'name' = 'tag'
+): Promise<UnifiedMusicTrack[]> {
+  const clean = query.trim().toLowerCase();
+  if (!clean) return [];
+  const fetchCount = Math.min(Math.max(limit * 3, 24), 60);
+  const qs =
+    mode === 'name'
+      ? `name=${encodeURIComponent(clean)}`
+      : `tag=${encodeURIComponent(clean)}`;
+
+  for (const host of RADIO_BROWSER_HOSTS) {
+    try {
+      const res = await fetch(
+        `${host}/json/stations/search?${qs}&limit=${fetchCount}&order=clickcount&reverse=true&hidebroken=true`,
+        { signal }
+      );
+      if (!res.ok) continue;
+      const rows = (await res.json()) as RadioBrowserStation[];
+      const mapped = (rows || [])
+        .map(mapRadioStation)
+        .filter((t): t is UnifiedMusicTrack => Boolean(t));
+      return dedupeAndRank(mapped, '', limit);
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') throw err;
+    }
+  }
+  return [];
+}
+
+interface SomaFmChannel {
+  id?: string;
+  title?: string;
+  description?: string;
+  genre?: string;
+  image?: string;
+  xlimage?: string;
+  largeimage?: string;
+  dj?: string;
+}
+
+let cachedSomaFm: { at: number; channels: UnifiedMusicTrack[] } | null = null;
+
+export async function fetchSomaFmChannels(
+  limit = 24,
+  signal?: AbortSignal
+): Promise<UnifiedMusicTrack[]> {
+  if (cachedSomaFm && Date.now() - cachedSomaFm.at < 30 * 60 * 1000) {
+    return cachedSomaFm.channels.slice(0, limit);
+  }
+  try {
+    const res = await fetch('https://somafm.com/channels.json', { signal });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { channels?: SomaFmChannel[] };
+    const mapped: UnifiedMusicTrack[] = (data.channels || [])
+      .filter((c) => Boolean(c.id && c.title))
+      .map((c) => ({
+        id: `sf_${c.id}`,
+        source: 'radio' as const,
+        sourceTrackId: c.id!,
+        title: decodeHtml(c.title!),
+        artist: c.dj ? `SomaFM · ${decodeHtml(c.dj)}` : 'SomaFM Ad-Free',
+        album: c.description ? decodeHtml(c.description).slice(0, 72) : 'SomaFM 24/7 Channel',
+        coverUrl: c.xlimage || c.largeimage || c.image || '',
+        durationSec: 0,
+        audioUrl: `https://ice1.somafm.com/${encodeURIComponent(c.id!)}-128-mp3`,
+        isFullTrack: true,
+        genre: c.genre ? c.genre.split('|')[0].trim() : 'Electronic',
+        year: 'LIVE',
+        licenseLabel: 'SomaFM Ad-Free 24/7',
+        externalUrl: `https://somafm.com/${encodeURIComponent(c.id!)}/`,
+      }));
+    if (mapped.length > 0) {
+      cachedSomaFm = { at: Date.now(), channels: mapped };
+    }
+    return mapped.slice(0, limit);
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') throw err;
+    return [];
+  }
+}
+
+export type LiveRadioCategoryId =
+  | 'hindi'
+  | 'punjabi'
+  | 'lofi'
+  | 'pop'
+  | 'hiphop'
+  | 'edm'
+  | 'jazz'
+  | 'somafm';
+
+export async function fetchLiveRadioByCategory(
+  category: LiveRadioCategoryId,
+  limit = 12,
+  signal?: AbortSignal
+): Promise<UnifiedMusicTrack[]> {
+  if (category === 'somafm') {
+    return fetchSomaFmChannels(limit, signal);
+  }
+  if (category === 'hindi') {
+    const [bollywood, hindi, arijit] = await Promise.all([
+      withTimeout(fetchRadioBrowserStations('bollywood', limit, signal, 'tag'), 4000, []),
+      withTimeout(fetchRadioBrowserStations('hindi', limit, signal, 'tag'), 4000, []),
+      withTimeout(fetchRadioBrowserStations('arijit', 4, signal, 'name'), 3500, []),
+    ]);
+    return dedupeAndRank([...arijit, ...bollywood, ...hindi], '', limit);
+  }
+  if (category === 'punjabi') {
+    const [byTag, byName] = await Promise.all([
+      withTimeout(fetchRadioBrowserStations('punjabi', limit, signal, 'tag'), 4000, []),
+      withTimeout(fetchRadioBrowserStations('punjabi', 8, signal, 'name'), 4000, []),
+    ]);
+    return dedupeAndRank([...byTag, ...byName], '', limit);
+  }
+  if (category === 'lofi') {
+    const [lofi, chill] = await Promise.all([
+      withTimeout(fetchRadioBrowserStations('lofi', limit, signal, 'tag'), 4000, []),
+      withTimeout(fetchRadioBrowserStations('chillout', 8, signal, 'tag'), 3500, []),
+    ]);
+    return dedupeAndRank([...lofi, ...chill], '', limit);
+  }
+  if (category === 'edm') {
+    return fetchRadioBrowserStations('electronic', limit, signal, 'tag');
+  }
+  if (category === 'hiphop') {
+    return fetchRadioBrowserStations('hiphop', limit, signal, 'tag');
+  }
+  if (category === 'jazz') {
+    const [jazz, classical] = await Promise.all([
+      withTimeout(fetchRadioBrowserStations('jazz', Math.ceil(limit / 2), signal, 'tag'), 4000, []),
+      withTimeout(fetchRadioBrowserStations('classical', Math.ceil(limit / 2), signal, 'tag'), 4000, []),
+    ]);
+    return dedupeAndRank([...jazz, ...classical], '', limit);
+  }
+  return fetchRadioBrowserStations('pop', limit, signal, 'tag');
 }
 
 async function fetchAudiusUndergroundTrending(
@@ -370,8 +585,8 @@ export async function searchMusicUnified(options: {
     return cached.data;
   }
 
-  // 1) Try backend Express API when available (skip immediately if static host returned 404)
-  if (cachedBackendAvailable !== false) {
+  // 1) Try backend Express API when available (skip immediately if static host returned 404 or searching radio directly)
+  if (effectiveSource !== 'radio' && cachedBackendAvailable !== false) {
     try {
       const params = new URLSearchParams({
         q: trimmed,
@@ -388,7 +603,7 @@ export async function searchMusicUnified(options: {
         cachedBackendAvailable = true;
         const data = (await res.json()) as SearchResponse;
         const fullOnly = (data.tracks || []).filter(isFullPlayableTrack);
-        if (fullOnly.length > 0) {
+        if (fullOnly.length > 0 && effectiveSource !== 'all') {
           const ranked = dedupeAndRank(fullOnly, trimmed, limit);
           const payload: SearchResponse = { ...data, tracks: ranked };
           searchCache.set(cacheKey, { at: Date.now(), data: payload });
@@ -405,14 +620,15 @@ export async function searchMusicUnified(options: {
     }
   }
 
-  // 2) Direct browser CORS full-length music search (works 100% on GitHub Pages & any static host)
+  // 2) Direct browser CORS full-length music + live 24/7 radio search (works 100% on Netlify & static hosts)
   const wantsAudius =
     effectiveSource === 'all' || effectiveSource === 'audius' || effectiveSource === 'openverse';
   const wantsArchive = effectiveSource === 'all' || effectiveSource === 'archive';
+  const wantsRadio = effectiveSource === 'all' || effectiveSource === 'radio';
 
-  const [audius, archive] = await Promise.all([
+  const [audius, archive, radioByName, radioByTag, somaAll] = await Promise.all([
     wantsAudius
-      ? withTimeout(fetchAudiusSearch(trimmed, Math.min(Math.max(limit, 20), 35), signal), 4000, [])
+      ? withTimeout(fetchAudiusSearch(trimmed, Math.min(Math.max(limit, 24), 40), signal), 4000, [])
       : Promise.resolve([]),
     wantsArchive
       ? withTimeout(
@@ -421,14 +637,32 @@ export async function searchMusicUnified(options: {
           []
         )
       : Promise.resolve([]),
+    wantsRadio
+      ? withTimeout(fetchRadioBrowserStations(trimmed, effectiveSource === 'radio' ? 18 : 6, signal, 'name'), 3200, [])
+      : Promise.resolve([]),
+    wantsRadio
+      ? withTimeout(fetchRadioBrowserStations(trimmed, effectiveSource === 'radio' ? 16 : 6, signal, 'tag'), 3200, [])
+      : Promise.resolve([]),
+    wantsRadio
+      ? withTimeout(fetchSomaFmChannels(51, signal), 2500, [])
+      : Promise.resolve([]),
   ]);
+
+  const qLower = trimmed.toLowerCase();
+  const somaMatched = somaAll.filter(
+    (c) =>
+      c.title.toLowerCase().includes(qLower) ||
+      c.genre.toLowerCase().includes(qLower) ||
+      c.album.toLowerCase().includes(qLower)
+  );
+  const radio = [...radioByName, ...radioByTag, ...somaMatched];
 
   let relatedUsed = false;
   let extraAudius: UnifiedMusicTrack[] = [];
   let extraArchive: UnifiedMusicTrack[] = [];
 
   // Multi-word / partial keyword fallback so users always get rich full-length results
-  if (audius.length + archive.length < 8) {
+  if (audius.length + archive.length + radio.length < 8) {
     const words = normalizeText(trimmed)
       .split(' ')
       .filter((w) => w.length >= 3);
@@ -456,7 +690,13 @@ export async function searchMusicUnified(options: {
     }
   }
 
-  const ranked = dedupeAndRank([...audius, ...archive, ...extraAudius, ...extraArchive], trimmed, limit);
+  const ranked = dedupeAndRank(
+    effectiveSource === 'radio'
+      ? radio
+      : [...audius, ...archive, ...radio, ...extraAudius, ...extraArchive],
+    trimmed,
+    limit
+  );
 
   const payload: SearchResponse = {
     tracks: ranked,

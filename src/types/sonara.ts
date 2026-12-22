@@ -50,7 +50,8 @@ export interface Track {
     | 'internet_archive'
     | 'audius'
     | 'openverse'
-    | 'itunes';
+    | 'itunes'
+    | 'radio';
   sourceTrackId?: string;
   isFullTrack?: boolean;
   externalUrl?: string;
@@ -219,11 +220,11 @@ export interface ArchiveTrack {
   trackCount?: number;
 }
 
-export type MusicSourceId = 'all' | 'audius' | 'openverse' | 'archive' | 'itunes';
+export type MusicSourceId = 'all' | 'audius' | 'openverse' | 'archive' | 'radio' | 'itunes';
 
 export interface UnifiedMusicTrack {
   id: string;
-  source: 'audius' | 'openverse' | 'itunes' | 'archive';
+  source: 'audius' | 'openverse' | 'itunes' | 'archive' | 'radio';
   sourceTrackId: string;
   title: string;
   artist: string;
