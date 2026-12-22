@@ -1412,7 +1412,7 @@ async function startServer() {
   });
 
   // Auto-updating New Releases cache (refreshes every 5 minutes or on ?force=1)
-  const NEW_RELEASES_TTL_MS = 5 * 60 * 1000;
+  const NEW_RELEASES_TTL_MS = 60 * 1000;
   let newReleasesCache: {
     tracks: Array<Record<string, unknown>>;
     lastUpdated: string;
@@ -2012,6 +2012,22 @@ async function startServer() {
     }
   });
 
+  // 6b. Payment Gateway Auto-Detection Status
+  app.get('/api/payments/status', (_req: Request, res: Response) => {
+    const keyId = process.env.RAZORPAY_KEY_ID?.trim() || '';
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || '';
+    const configured = Boolean(keyId && keySecret);
+    res.json({
+      configured,
+      mode: configured
+        ? keyId.startsWith('rzp_test_')
+          ? 'razorpay_test'
+          : 'razorpay_live'
+        : 'upi_manual',
+      keyId: configured ? keyId : undefined,
+    });
+  });
+
   // 7. Razorpay Sandbox Order Creation (Authoritative server-side pricing)
   app.post('/api/payments/razorpay/create-order', async (req: Request, res: Response) => {
     const parsed = razorpayOrderSchema.safeParse(req.body);
@@ -2116,6 +2132,38 @@ async function startServer() {
       paymentId: razorpay_payment_id,
       orderId: razorpay_order_id,
     });
+  });
+
+  // Google Search Console SEO files (dynamic host-aware robots.txt & sitemap.xml)
+  const resolveSiteBaseUrl = (req: Request): string => {
+    const configured = process.env.APP_URL?.trim();
+    if (configured) return configured.replace(/\/+$/, '');
+    const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
+    const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host') || 'mit2411.github.io/SONARAAI';
+    return `${proto}://${host}`;
+  };
+
+  app.get('/robots.txt', (req: Request, res: Response) => {
+    const base = resolveSiteBaseUrl(req);
+    res
+      .type('text/plain')
+      .send(`User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`);
+  });
+
+  app.get('/sitemap.xml', (req: Request, res: Response) => {
+    const base = resolveSiteBaseUrl(req);
+    const today = new Date().toISOString().slice(0, 10);
+    res.type('application/xml').send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n` +
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+        `  <url>\n` +
+        `    <loc>${base}/</loc>\n` +
+        `    <lastmod>${today}</lastmod>\n` +
+        `    <changefreq>hourly</changefreq>\n` +
+        `    <priority>1.0</priority>\n` +
+        `  </url>\n` +
+        `</urlset>\n`
+    );
   });
 
   // Mount Vite dev middleware or production static assets

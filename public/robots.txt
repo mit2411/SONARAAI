@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mit2411.github.io/SONARAAI/sitemap.xml

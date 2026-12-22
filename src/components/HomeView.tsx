@@ -52,7 +52,7 @@ interface HomeViewProps {
 
 type FeedFilter = 'all' | 'new' | 'arijit' | 'darshan' | 'studio' | 'global';
 
-const AUTO_REFRESH_MS = 5 * 60 * 1000;
+const AUTO_REFRESH_MS = 60 * 1000;
 
 const FEED_TABS: Array<{ id: FeedFilter; label: string }> = [
   { id: 'all', label: 'All' },
@@ -124,14 +124,14 @@ export function HomeView({
       else setLoadingTrending(true);
 
       const [newRes, arijitList, darshanList, globalList, studioList] = await Promise.all([
-        fetchNewReleasesFeed(8, force).catch(() => ({
+        fetchNewReleasesFeed(12, force).catch(() => ({
           tracks: [] as UnifiedMusicTrack[],
           lastUpdated: new Date().toISOString(),
         })),
-        fetchTrendingFeed('Arijit Singh', 8).catch(() => [] as UnifiedMusicTrack[]),
-        fetchTrendingFeed('Darshan Raval', 8).catch(() => [] as UnifiedMusicTrack[]),
-        fetchTrendingFeed('worldwide', 8).catch(() => [] as UnifiedMusicTrack[]),
-        fetchTrendingFeed('openverse', 8).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('Arijit Singh', 12).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('Darshan Raval', 12).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('worldwide', 12).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('openverse', 12).catch(() => [] as UnifiedMusicTrack[]),
       ]);
 
       const freshNew = newRes.tracks || [];
@@ -156,7 +156,7 @@ export function HomeView({
     void loadCatalogFeeds(false);
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void loadCatalogFeeds(false);
+        void loadCatalogFeeds(true);
       }
     }, AUTO_REFRESH_MS);
     return () => window.clearInterval(timer);
@@ -619,7 +619,7 @@ export function HomeView({
       {(activeTab === 'all' || activeTab === 'new') &&
         renderTrackSection(
           'New Releases',
-          `${formatUpdatedClock(lastUpdated)} · Automatically refreshes new full-length songs every 5 minutes.`,
+          `${formatUpdatedClock(lastUpdated)} · Auto-syncs newly distributed full-length songs every 1 minute for free.`,
           newReleases,
           'from-emerald-950 via-cyan-950 to-slate-950',
           <button

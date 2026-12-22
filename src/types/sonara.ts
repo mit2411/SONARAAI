@@ -248,7 +248,7 @@ export interface PaymentRecord {
   planLabel: string;
   tier: SubscriptionTier;
   amountInr: number;
-  method: 'upi';
+  method: 'upi' | 'razorpay';
   upiId: string;
   utrRef: string;
   status: 'pending_verification' | 'verified' | 'rejected';

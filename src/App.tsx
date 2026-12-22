@@ -804,6 +804,36 @@ export default function App() {
     }
   };
 
+  const handleAutoPaymentVerified = (payload: {
+    planId: string;
+    planLabel: string;
+    tier: SubscriptionTier;
+    amountInr: number;
+    credits: number;
+    paymentId: string;
+    orderId: string;
+  }) => {
+    const record: PaymentRecord = {
+      id: `rzp_${payload.paymentId}`,
+      userId: user?.uid || 'guest',
+      userName: user?.displayName || 'Listener',
+      planId: payload.planId,
+      planLabel: payload.planLabel,
+      tier: payload.tier,
+      amountInr: payload.amountInr,
+      method: 'razorpay',
+      upiId: payload.orderId,
+      utrRef: payload.paymentId,
+      status: 'verified',
+      createdAtLabel: 'Just now',
+    };
+    setPayments((prev) => [record, ...prev]);
+    setTier(payload.tier);
+    setAiCredits((c) => c + payload.credits);
+    setSkipsUsed(0);
+    showToast(`Auto-verified ₹${payload.amountInr}! ${payload.planLabel} is now unlocked.`);
+  };
+
   const handleChangeQuality = (q: AudioQuality) => {
     if (q === 'high' && !isPremium) {
       showToast('High-quality 320 kbps audio is available on Premium.');
@@ -1356,8 +1386,10 @@ export default function App() {
               currentTier={tier}
               userId={user?.uid || 'guest'}
               userName={user?.displayName || 'Listener'}
+              userEmail={user?.email || ''}
               payments={payments}
               onSubmitUpiPayment={handleSubmitUpiPayment}
+              onAutoPaymentVerified={handleAutoPaymentVerified}
             />
           )}
 

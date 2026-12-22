@@ -21,6 +21,7 @@ import {
 import { ARCHIVE_GENRES, FEATURED_ARCHIVE_SINGERS, type ArchiveSingerPreset } from '../data/catalog';
 import type { ArchiveTrack, Playlist, Track } from '../types/sonara';
 import { ArtworkTile } from './ArtworkTile';
+import { fetchArchiveItemTracks, searchArchiveCatalog } from '../lib/archiveClient';
 
 interface ArchiveSearchPanelProps {
   title?: string;
@@ -138,20 +139,15 @@ export function ArchiveSearchPanel({
       setExpandedItemId(null);
 
       try {
-        const params = new URLSearchParams({
+        const tracks = await searchArchiveCatalog({
           q: qVal,
           artist: artistVal,
           genre: genreVal === 'All' ? '' : genreVal,
           license: licVal,
           sort: sortVal,
-          limit: String(compact ? 8 : 14),
+          limit: compact ? 8 : 14,
         });
-        const res = await fetch(`/api/archive/search?${params.toString()}`);
-        const data = (await res.json()) as { tracks?: ArchiveTrack[]; error?: string };
-        if (!res.ok) {
-          throw new Error(data.error || 'Could not search Internet Archive right now.');
-        }
-        setResults(data.tracks || []);
+        setResults(tracks);
       } catch (err) {
         setResults([]);
         setError(err instanceof Error ? err.message : 'Unable to load free music tracks.');
@@ -212,10 +208,8 @@ export function ArchiveSearchPanel({
 
     setLoadingAlbumId(item.identifier);
     try {
-      const res = await fetch(`/api/archive/item/${encodeURIComponent(item.identifier)}`);
-      if (!res.ok) throw new Error('Unable to load tracklist');
-      const data = (await res.json()) as { tracks?: ArchiveTrack[] };
-      setAlbumTracks((prev) => ({ ...prev, [item.identifier]: data.tracks || [] }));
+      const tracks = await fetchArchiveItemTracks(item.identifier);
+      setAlbumTracks((prev) => ({ ...prev, [item.identifier]: tracks }));
     } catch {
       setAlbumTracks((prev) => ({ ...prev, [item.identifier]: [] }));
     } finally {

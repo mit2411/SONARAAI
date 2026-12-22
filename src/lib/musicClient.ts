@@ -168,11 +168,32 @@ async function fetchAudiusJson(
 async function fetchAudiusSearch(
   query: string,
   limit: number,
+  signal?: AbortSignal,
+  sortMethod?: 'relevant' | 'recent' | 'popular'
+): Promise<UnifiedMusicTrack[]> {
+  try {
+    const sortParam = sortMethod ? `&sort_method=${sortMethod}` : '';
+    const result = await fetchAudiusJson(
+      `/tracks/search?query=${encodeURIComponent(query)}&limit=${limit}${sortParam}&app_name=${AUDIUS_APP_NAME}`,
+      signal
+    );
+    if (!result?.data) return [];
+    return result.data
+      .map((t) => mapAudiusTrack(t, result.baseUrl))
+      .filter((t): t is UnifiedMusicTrack => Boolean(t));
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') throw err;
+    return [];
+  }
+}
+
+async function fetchAudiusUndergroundTrending(
+  limit: number,
   signal?: AbortSignal
 ): Promise<UnifiedMusicTrack[]> {
   try {
     const result = await fetchAudiusJson(
-      `/tracks/search?query=${encodeURIComponent(query)}&limit=${limit}&app_name=${AUDIUS_APP_NAME}`,
+      `/tracks/trending/underground?limit=${limit}&app_name=${AUDIUS_APP_NAME}`,
       signal
     );
     if (!result?.data) return [];
@@ -497,15 +518,37 @@ export async function fetchNewReleasesFeed(
     }
   }
 
-  const [trend, hindiFull] = await Promise.all([
-    withTimeout(fetchAudiusTrending(limit + 4, signal), 3800, []),
-    withTimeout(fetchAudiusSearch('hindi bollywood', limit + 4, signal), 3800, []),
+  const currentYear = String(new Date().getFullYear());
+  const [recentYear, underground, trend, hindiFull] = await Promise.all([
+    withTimeout(fetchAudiusSearch(currentYear, limit + 10, signal, 'recent'), 4000, []),
+    withTimeout(fetchAudiusUndergroundTrending(limit + 6, signal), 4000, []),
+    withTimeout(fetchAudiusTrending(limit + 4, signal), 4000, []),
+    withTimeout(fetchAudiusSearch('hindi bollywood', limit + 6, signal), 4000, []),
   ]);
-  const mixed = dedupeAndRank(
-    [...trend.slice(0, Math.ceil(limit / 2) + 2), ...hindiFull.slice(0, Math.ceil(limit / 2) + 2)],
-    '',
-    limit
-  );
+
+  // Prefer normal full-length songs (40s to 15m) over 1-hour radio/podcast shows in New Releases
+  const onlySongs = (list: UnifiedMusicTrack[]) =>
+    list.filter((t) => t.durationSec >= 40 && t.durationSec <= 900);
+
+  const sortNewest = (list: UnifiedMusicTrack[]) =>
+    [...list].sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')));
+
+  const buckets = [
+    sortNewest(onlySongs(recentYear)),
+    sortNewest(onlySongs(underground)),
+    sortNewest(onlySongs(hindiFull)),
+    sortNewest(onlySongs(trend)),
+  ];
+
+  const interleaved: UnifiedMusicTrack[] = [];
+  const maxLen = Math.max(0, ...buckets.map((b) => b.length));
+  for (let i = 0; i < maxLen; i++) {
+    for (const bucket of buckets) {
+      if (bucket[i]) interleaved.push(bucket[i]);
+    }
+  }
+
+  const mixed = dedupeAndRank(interleaved, '', limit);
   return { tracks: mixed, lastUpdated: new Date().toISOString() };
 }
 

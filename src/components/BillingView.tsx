@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Check,
@@ -9,19 +9,57 @@ import {
   Download,
   ExternalLink,
   Infinity as InfinityIcon,
+  Loader2,
   ShieldCheck,
   Volume2,
   X,
+  Zap,
 } from 'lucide-react';
 import type { PaymentRecord, SubscriptionTier } from '../types/sonara';
 
 export const UPI_MERCHANT_ID = 'mitpatel24112007@okhdfcbank';
 export const UPI_MERCHANT_NAME = 'SONARA AI';
 
+interface RazorpaySuccessResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill?: { name?: string; email?: string };
+  theme?: { color?: string };
+  handler: (response: RazorpaySuccessResponse) => void;
+  modal?: { ondismiss?: () => void };
+}
+
+interface RazorpayInstance {
+  open: () => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance;
+  }
+}
+
+interface GatewayStatus {
+  checking: boolean;
+  configured: boolean;
+  mode: 'razorpay_live' | 'razorpay_test' | 'upi_manual';
+}
+
 interface BillingViewProps {
   currentTier: SubscriptionTier;
   userId: string;
   userName: string;
+  userEmail?: string;
   payments: PaymentRecord[];
   onSubmitUpiPayment: (payload: {
     planId: string;
@@ -29,6 +67,15 @@ interface BillingViewProps {
     tier: SubscriptionTier;
     amountInr: number;
     utrRef: string;
+  }) => void;
+  onAutoPaymentVerified?: (payload: {
+    planId: string;
+    planLabel: string;
+    tier: SubscriptionTier;
+    amountInr: number;
+    credits: number;
+    paymentId: string;
+    orderId: string;
   }) => void;
 }
 
@@ -40,17 +87,80 @@ interface SelectedPlan {
   amountInr: number;
 }
 
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true));
+      existing.addEventListener('error', () => resolve(false));
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export function BillingView({
   currentTier,
+  userId,
   userName,
+  userEmail = '',
   payments,
   onSubmitUpiPayment,
+  onAutoPaymentVerified,
 }: BillingViewProps) {
   const [annual, setAnnual] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<SelectedPlan | null>(null);
   const [utrRef, setUtrRef] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [submittedNotice, setSubmittedNotice] = useState('');
+  const [verifiedNotice, setVerifiedNotice] = useState('');
+  const [checkoutError, setCheckoutError] = useState('');
+  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
+  const [gateway, setGateway] = useState<GatewayStatus>({
+    checking: true,
+    configured: false,
+    mode: 'upi_manual',
+  });
+
+  // Auto-detect live/test Razorpay gateway configuration on the backend
+  useEffect(() => {
+    let active = true;
+    fetch('/api/payments/status')
+      .then(async (res) => {
+        const ct = res.headers.get('content-type') || '';
+        if (!res.ok || !ct.toLowerCase().includes('application/json')) {
+          return { configured: false, mode: 'upi_manual' as const };
+        }
+        return (await res.json()) as {
+          configured?: boolean;
+          mode?: 'razorpay_live' | 'razorpay_test' | 'upi_manual';
+        };
+      })
+      .then((data) => {
+        if (!active) return;
+        setGateway({
+          checking: false,
+          configured: Boolean(data.configured),
+          mode: data.mode || 'upi_manual',
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setGateway({ checking: false, configured: false, mode: 'upi_manual' });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const plans = [
     {
@@ -127,6 +237,113 @@ export function BillingView({
     }
   };
 
+  const startAutomaticCheckout = async (plan: SelectedPlan) => {
+    setCheckoutError('');
+    setVerifiedNotice('');
+    setBusyPlanId(plan.id);
+    try {
+      const orderRes = await fetch('/api/payments/razorpay/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId: plan.id, userId }),
+      });
+      const orderData = (await orderRes.json()) as {
+        error?: string;
+        orderId?: string;
+        amount?: number;
+        currency?: string;
+        keyId?: string;
+        planLabel?: string;
+      };
+      if (!orderRes.ok || !orderData.orderId || !orderData.keyId) {
+        throw new Error(orderData.error || 'Auto checkout unavailable right now. Use Direct UPI QR.');
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        throw new Error('Could not load Razorpay Checkout script. Please try Direct UPI QR.');
+      }
+
+      const rzp = new window.Razorpay({
+        key: orderData.keyId,
+        amount: orderData.amount || plan.amountInr * 100,
+        currency: orderData.currency || 'INR',
+        name: UPI_MERCHANT_NAME,
+        description: orderData.planLabel || plan.label,
+        order_id: orderData.orderId,
+        prefill: {
+          name: userName,
+          email: userEmail || undefined,
+        },
+        theme: { color: '#2563eb' },
+        modal: {
+          ondismiss: () => setBusyPlanId(null),
+        },
+        handler: (response) => {
+          void (async () => {
+            try {
+              const verifyRes = await fetch('/api/payments/razorpay/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  planId: plan.id,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                }),
+              });
+              const verifyData = (await verifyRes.json()) as {
+                verified?: boolean;
+                error?: string;
+                planLabel?: string;
+                amountInr?: number;
+                credits?: number;
+                paymentId?: string;
+                orderId?: string;
+              };
+              if (!verifyRes.ok || !verifyData.verified) {
+                throw new Error(verifyData.error || 'Payment signature verification failed.');
+              }
+              onAutoPaymentVerified?.({
+                planId: plan.id,
+                planLabel: verifyData.planLabel || plan.label,
+                tier: plan.tier,
+                amountInr: verifyData.amountInr || plan.amountInr,
+                credits: verifyData.credits || (plan.tier === 'creator_pro' ? 200 : 100),
+                paymentId: verifyData.paymentId || response.razorpay_payment_id,
+                orderId: verifyData.orderId || response.razorpay_order_id,
+              });
+              setVerifiedNotice(
+                `Payment auto-verified! ${verifyData.planLabel || plan.label} (₹${
+                  verifyData.amountInr || plan.amountInr
+                }) is now active immediately — Ref: ${response.razorpay_payment_id}.`
+              );
+              setSelectedPlan(null);
+            } catch (err) {
+              setCheckoutError(err instanceof Error ? err.message : 'Unable to verify payment.');
+            } finally {
+              setBusyPlanId(null);
+            }
+          })();
+        },
+      });
+      rzp.open();
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : 'Could not launch checkout.');
+      setBusyPlanId(null);
+      setSelectedPlan(plan);
+    }
+  };
+
+  const handlePlanClick = (plan: SelectedPlan) => {
+    setCheckoutError('');
+    if (gateway.configured) {
+      void startAutomaticCheckout(plan);
+      return;
+    }
+    setSelectedPlan(plan);
+  };
+
   const handleConfirmPaid = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPlan) return;
@@ -182,8 +399,59 @@ export function BillingView({
         </div>
       </div>
 
-      {/* Pending / Submitted Notice */}
-      {(submittedNotice || myLatestPending) && (
+      {/* Auto-Detected Payment Gateway Mode */}
+      {!gateway.checking && (
+        <div
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-4 text-xs ${
+            gateway.configured
+              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f18] text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {gateway.configured ? (
+              <Zap className="h-4 w-4 shrink-0 mt-0.5 text-emerald-500" />
+            ) : (
+              <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-blue-500" />
+            )}
+            <div className="leading-relaxed">
+              {gateway.configured ? (
+                <>
+                  <span className="font-semibold">
+                    Instant Auto-Activation Enabled (
+                    {gateway.mode === 'razorpay_test' ? 'Razorpay Test Mode' : 'Razorpay Live'})
+                  </span>
+                  {' — '}Payments via UPI, GPay, PhonePe, Cards &amp; Netbanking are verified cryptographically and unlock your plan automatically with zero manual approval.
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    Direct UPI QR Mode Active
+                  </span>
+                  {' — '}Pay via any UPI app to <span className="font-mono">{UPI_MERCHANT_ID}</span>. To enable 100% automatic zero-touch unlocking via Razorpay, configure <span className="font-mono">RAZORPAY_KEY_ID</span> and <span className="font-mono">RAZORPAY_KEY_SECRET</span> on the server — checkout auto-switches immediately.
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Verified / Error / Pending Notices */}
+      {verifiedNotice && (
+        <div className="flex items-start gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs text-emerald-800 dark:text-emerald-200">
+          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-500" />
+          <p className="leading-relaxed">{verifiedNotice}</p>
+        </div>
+      )}
+
+      {checkoutError && (
+        <div className="flex items-start gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-800 dark:text-rose-200">
+          <X className="h-4 w-4 shrink-0 mt-0.5 text-rose-500" />
+          <p className="leading-relaxed">{checkoutError}</p>
+        </div>
+      )}
+
+      {(submittedNotice || myLatestPending) && !verifiedNotice && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
           <Clock className="h-4 w-4 shrink-0 mt-0.5" />
           <div className="space-y-1 text-xs leading-relaxed">
@@ -203,6 +471,7 @@ export function BillingView({
         {plans.map((plan) => {
           const isHighlight = plan.id === 'premium';
           const isCurrent = currentTier === plan.planTier;
+          const isBusy = busyPlanId === plan.planKey;
           return (
             <div
               key={plan.id}
@@ -239,26 +508,46 @@ export function BillingView({
                 </ul>
               </div>
 
-              <button
-                disabled={!plan.planKey || isCurrent}
-                onClick={() =>
-                  plan.planKey &&
-                  setSelectedPlan({
-                    id: plan.planKey,
-                    name: plan.name,
-                    label: `${plan.name} (${annual ? 'Yearly' : 'Monthly'})`,
-                    tier: plan.planTier,
-                    amountInr: plan.amountInr,
-                  })
-                }
-                className={`mt-8 w-full py-2.5 px-4 rounded-xl text-sm font-medium transition-colors disabled:opacity-50 ${
-                  isHighlight
-                    ? 'bg-blue-600 hover:bg-blue-500 text-white'
-                    : 'border border-slate-300 dark:border-white/15 hover:bg-slate-100 dark:hover:bg-white/5'
-                }`}
-              >
-                {plan.cta}
-              </button>
+              <div className="mt-8 space-y-2">
+                <button
+                  disabled={!plan.planKey || isCurrent || isBusy}
+                  onClick={() =>
+                    plan.planKey &&
+                    handlePlanClick({
+                      id: plan.planKey,
+                      name: plan.name,
+                      label: `${plan.name} (${annual ? 'Yearly' : 'Monthly'})`,
+                      tier: plan.planTier,
+                      amountInr: plan.amountInr,
+                    })
+                  }
+                  className={`w-full py-2.5 px-4 rounded-xl text-sm font-medium transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 ${
+                    isHighlight
+                      ? 'bg-blue-600 hover:bg-blue-500 text-white'
+                      : 'border border-slate-300 dark:border-white/15 hover:bg-slate-100 dark:hover:bg-white/5'
+                  }`}
+                >
+                  {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {isBusy ? 'Opening Checkout...' : plan.cta}
+                </button>
+                {gateway.configured && plan.planKey && !isCurrent && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedPlan({
+                        id: plan.planKey!,
+                        name: plan.name,
+                        label: `${plan.name} (${annual ? 'Yearly' : 'Monthly'})`,
+                        tier: plan.planTier,
+                        amountInr: plan.amountInr,
+                      })
+                    }
+                    className="w-full py-1.5 text-[11px] font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  >
+                    Pay via Direct UPI QR instead
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}
@@ -372,7 +661,7 @@ export function BillingView({
                 />
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                After paying ₹{selectedPlan.amountInr} as {userName}, click below. Your payment is logged as pending verification and unlocks permanently once confirmed in the Admin Console.
+                After paying ₹{selectedPlan.amountInr} as {userName}, click below. Your payment is logged as pending verification and unlocks once confirmed in the Admin Console.
               </p>
               <button
                 type="submit"
