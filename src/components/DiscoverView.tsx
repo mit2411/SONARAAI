@@ -12,6 +12,8 @@ import { ArchiveSearchPanel } from './ArchiveSearchPanel';
 import { ArtworkTile } from './ArtworkTile';
 import { GlobalRadioPanel } from './GlobalRadioPanel';
 import { LiveSearchBar } from './LiveSearchBar';
+import type { ActiveYouTubeVideo } from './YouTubeMiniPlayer';
+import { YouTubeMusicPanel } from './YouTubeMusicPanel';
 
 interface DiscoverViewProps {
   tracks: Track[];
@@ -19,7 +21,9 @@ interface DiscoverViewProps {
   isPlaying: boolean;
   favoriteTrackIds?: string[];
   playlists?: Playlist[];
+  activeYouTubeVideoId?: string | null;
   onPlayTrack: (track: Track, list?: Track[]) => void;
+  onPlayYouTubeVideo?: (video: ActiveYouTubeVideo) => void;
   onToggleLike?: (trackId: string) => void;
   onAddTrackToPlaylist?: (playlistId: string, trackId: string) => void;
   onTrackLoaded?: (track: Track) => void;
@@ -31,7 +35,9 @@ export function DiscoverView({
   isPlaying,
   favoriteTrackIds = [],
   playlists = [],
+  activeYouTubeVideoId = null,
   onPlayTrack,
+  onPlayYouTubeVideo,
   onToggleLike,
   onAddTrackToPlaylist,
   onTrackLoaded,
@@ -93,6 +99,16 @@ export function DiscoverView({
           limit={16}
         />
       </div>
+
+      {/* Official YouTube Multi-Video Search & Instant Link Player */}
+      {onPlayYouTubeVideo && (
+        <div className="sonara-glass rounded-2xl p-5 md:p-6">
+          <YouTubeMusicPanel
+            activeVideoId={activeYouTubeVideoId}
+            onPlayVideo={onPlayYouTubeVideo}
+          />
+        </div>
+      )}
 
       {/* Live Internet Archive Full-Song Search */}
       <div className="sonara-glass rounded-2xl p-5 md:p-6">

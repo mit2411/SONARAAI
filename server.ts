@@ -435,7 +435,8 @@ async function startServer() {
   // ---- Official YouTube Data API v3 Search & Embed (optional YOUTUBE_API_KEY in Secrets) ----
   const youtubeSearchSchema = z.object({
     q: z.string().trim().min(1).max(120),
-    limit: z.coerce.number().int().min(1).max(20).optional().default(12),
+    limit: z.coerce.number().int().min(1).max(24).optional().default(18),
+    variant: z.enum(['all', 'official', 'lyrics', 'live', 'remix']).optional().default('all'),
   });
 
   app.get('/api/youtube/search', async (req: Request, res: Response) => {
@@ -444,16 +445,30 @@ async function startServer() {
       res.status(400).json({ error: 'Enter a valid song or artist name.' });
       return;
     }
+    const { q, limit, variant } = parsed.data;
     const apiKey = process.env['YOUTUBE_API_KEY']?.trim();
+    const externalSearchUrl = `https://music.youtube.com/search?q=${encodeURIComponent(q)}`;
     if (!apiKey) {
       res.json({
         configured: false,
         videos: [],
-        query: parsed.data.q,
-        externalSearchUrl: `https://music.youtube.com/search?q=${encodeURIComponent(parsed.data.q)}`,
+        query: q,
+        variant,
+        externalSearchUrl,
       });
       return;
     }
+
+    const searchQuery =
+      variant === 'all'
+        ? q
+        : variant === 'official'
+          ? `${q} official video`
+          : variant === 'lyrics'
+            ? `${q} lyrics`
+            : variant === 'live'
+              ? `${q} live performance`
+              : `${q} remix`;
 
     try {
       const params = new URLSearchParams({
@@ -462,8 +477,8 @@ async function startServer() {
         videoCategoryId: '10', // Music category
         videoEmbeddable: 'true',
         safeSearch: 'moderate',
-        maxResults: String(parsed.data.limit),
-        q: `${parsed.data.q} official song`,
+        maxResults: String(limit),
+        q: searchQuery,
         key: apiKey,
       });
       const ytRes = await fetch(`https://www.googleapis.com/youtube/v3/search?${params.toString()}`);
@@ -472,6 +487,9 @@ async function startServer() {
           configured: true,
           error: `YouTube API returned ${ytRes.status}. Check your YOUTUBE_API_KEY quota.`,
           videos: [],
+          query: q,
+          variant,
+          externalSearchUrl,
         });
         return;
       }
@@ -512,8 +530,9 @@ async function startServer() {
       res.json({
         configured: true,
         videos,
-        query: parsed.data.q,
-        externalSearchUrl: `https://music.youtube.com/search?q=${encodeURIComponent(parsed.data.q)}`,
+        query: q,
+        variant,
+        externalSearchUrl,
       });
     } catch (err) {
       console.error('YouTube search error:', err);
@@ -521,6 +540,9 @@ async function startServer() {
         configured: true,
         error: 'Unable to reach YouTube Data API right now.',
         videos: [],
+        query: q,
+        variant,
+        externalSearchUrl,
       });
     }
   });

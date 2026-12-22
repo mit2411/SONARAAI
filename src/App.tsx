@@ -85,6 +85,7 @@ import { LibraryView } from './components/LibraryView';
 import { LiveSearchBar } from './components/LiveSearchBar';
 import { PlayerBar } from './components/PlayerBar';
 import { SettingsView } from './components/SettingsView';
+import { YouTubeMiniPlayer, type ActiveYouTubeVideo } from './components/YouTubeMiniPlayer';
 
 const MONETIZATION_STORAGE_KEY = 'sonara_monetization_v1';
 const MAX_FREE_SKIPS = 6;
@@ -192,6 +193,7 @@ export default function App() {
   const [repeatMode, setRepeatMode] = useState<'off' | 'all' | 'one'>('off');
   const [playbackRate, setPlaybackRate] = useState(1);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
+  const [activeYouTubeVideo, setActiveYouTubeVideo] = useState<ActiveYouTubeVideo | null>(null);
 
   // Monetization, Ads & Premium Gating State
   const [persistedInit] = useState<PersistedMonetization>(() => loadMonetizationState());
@@ -369,6 +371,7 @@ export default function App() {
   // Audio Engine Callbacks
   const advanceToTrack = useCallback(
     (next: Track) => {
+      setActiveYouTubeVideo(null);
       setCurrentTrack(next);
       setDuration(next.durationSec);
       setProgress(0);
@@ -509,6 +512,7 @@ export default function App() {
         return;
       }
       const isSwitchingSong = currentTrack?.id !== track.id;
+      setActiveYouTubeVideo(null);
       setCurrentTrack(track);
       setDuration(track.durationSec);
       setProgress(0);
@@ -534,12 +538,19 @@ export default function App() {
     [currentTrack, isPlaying, user, songsSinceAd, triggerAudioAdIfNeeded]
   );
 
+  const handlePlayYouTubeVideo = useCallback((video: ActiveYouTubeVideo) => {
+    audioEngine.pause();
+    setIsPlaying(false);
+    setActiveYouTubeVideo(video);
+  }, []);
+
   const handleTogglePlay = () => {
     if (!currentTrack) return;
     if (isPlaying) {
       audioEngine.pause();
       setIsPlaying(false);
     } else {
+      setActiveYouTubeVideo(null);
       audioEngine.resume(currentTrack);
       setIsPlaying(true);
     }
@@ -1316,7 +1327,9 @@ export default function App() {
               isPlaying={isPlaying}
               favoriteTrackIds={favoriteIds}
               playlists={playlists}
+              activeYouTubeVideoId={activeYouTubeVideo?.videoId || null}
               onPlayTrack={handlePlayTrack}
+              onPlayYouTubeVideo={handlePlayYouTubeVideo}
               onToggleLike={handleToggleLike}
               onAddTrackToPlaylist={handleAddTrackToPlaylist}
               onTrackLoaded={handleRegisterExternalTrack}
@@ -1570,11 +1583,19 @@ export default function App() {
         }}
       />
 
+      {/* Compact Visible Official YouTube Mini-Player */}
+      <YouTubeMiniPlayer
+        video={activeYouTubeVideo}
+        onClose={() => setActiveYouTubeVideo(null)}
+      />
+
       {/* Toast Notification */}
       {toast && (
         <div
           role="status"
-          className="sonara-toast-enter sonara-glass fixed bottom-36 lg:bottom-24 right-4 z-50 rounded-xl text-slate-900 dark:text-white px-4 py-2.5 text-xs font-medium shadow-2xl"
+          className={`sonara-toast-enter sonara-glass fixed right-4 z-50 rounded-xl text-slate-900 dark:text-white px-4 py-2.5 text-xs font-medium shadow-2xl ${
+            activeYouTubeVideo ? 'bottom-[404px] lg:bottom-[356px]' : 'bottom-36 lg:bottom-24'
+          }`}
         >
           {toast}
         </div>
