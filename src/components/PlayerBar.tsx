@@ -433,7 +433,7 @@ export function PlayerBar({
       )}
 
       {/* Compact Sticky Mini-Player (shifts neatly above mobile bottom nav) */}
-      <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 z-40 border-t border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#0d0d14]/95 backdrop-blur-xl">
+      <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 z-40 border-t border-slate-200/70 dark:border-white/10 sonara-glass-bar">
         <div className="h-0.5 w-full bg-slate-200 dark:bg-white/10">
           <div className="h-full bg-gradient-to-r from-violet-600 to-blue-500 transition-all duration-150" style={{ width: `${pct}%` }} />
         </div>

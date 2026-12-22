@@ -21,7 +21,6 @@ import {
   Compass,
   CreditCard,
   Crown,
-  FilmSlate,
   GearSix,
   Headphones,
   House,
@@ -76,7 +75,6 @@ import { AiDjView } from './components/AiDjView';
 import { AiStudioView } from './components/AiStudioView';
 import { AuthModal } from './components/AuthModal';
 import { BillingView, UPI_MERCHANT_ID } from './components/BillingView';
-import { MoviesView } from './components/MoviesView';
 import { CommunityView } from './components/CommunityView';
 import { CreatorView } from './components/CreatorView';
 import { DiscoverView } from './components/DiscoverView';
@@ -84,6 +82,7 @@ import { HomeView } from './components/HomeView';
 import { InsightsView } from './components/InsightsView';
 import { LegalPageView } from './components/LegalPageView';
 import { LibraryView } from './components/LibraryView';
+import { LiveSearchBar } from './components/LiveSearchBar';
 import { PlayerBar } from './components/PlayerBar';
 import { SettingsView } from './components/SettingsView';
 
@@ -133,7 +132,6 @@ function loadMonetizationState(): PersistedMonetization {
 const NAV_ITEMS: Array<{ id: NavRoute; label: string; icon: typeof House; group: 'listen' | 'create' | 'manage' }> = [
   { id: 'home', label: 'Home', icon: House, group: 'listen' },
   { id: 'discover', label: 'Discover', icon: Compass, group: 'listen' },
-  { id: 'movies', label: 'Movies & Series', icon: FilmSlate, group: 'listen' },
   { id: 'dj', label: 'AI DJ', icon: Broadcast, group: 'listen' },
   { id: 'library', label: 'Library', icon: Books, group: 'listen' },
   { id: 'studio', label: 'AI Studio', icon: MicrophoneStage, group: 'create' },
@@ -1118,23 +1116,23 @@ export default function App() {
 
             <div className="space-y-3">
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight leading-[1.08] text-white">
-                Every song. Audio &amp; video in one place.
+                Every free song &amp; live station in one place.
               </h1>
               <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto lg:mx-0 leading-relaxed">
-                Search free full-length music from Audius, Jamendo CC, and Internet Archive, switch between audio playback and video frame previews, and sync your playlists to your account.
+                Stream full-length music from Audius, Internet Archive, Radio Browser (30,000+ live stations), and ad-free SomaFM channels — synced across your devices.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-left">
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-3.5">
+              <div className="sonara-glass rounded-xl p-3.5">
                 <div className="text-sm font-semibold text-white">Free Full Audio</div>
                 <div className="text-xs text-slate-400 mt-1">Stream complete open-licensed songs immediately.</div>
               </div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-3.5">
-                <div className="text-sm font-semibold text-white">Audio &amp; Video</div>
-                <div className="text-xs text-slate-400 mt-1">Switch cleanly between audio queue and 16:9 video frame.</div>
+              <div className="sonara-glass rounded-xl p-3.5">
+                <div className="text-sm font-semibold text-white">24/7 Live Radio</div>
+                <div className="text-xs text-slate-400 mt-1">Bollywood, Punjabi, Lo-Fi, Pop, Rock &amp; SomaFM nonstop.</div>
               </div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-3.5">
+              <div className="sonara-glass rounded-xl p-3.5">
                 <div className="text-sm font-semibold text-white">Cloud Sync</div>
                 <div className="text-xs text-slate-400 mt-1">Sign in cleanly with Google or Email.</div>
               </div>
@@ -1156,11 +1154,24 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f8fc] dark:bg-[#07070c] text-[#0f111a] dark:text-[#f2f3f7] flex">
-      {/* Desktop Collapsible Sidebar (smooth slide collapse/expand) */}
+    <div className="relative min-h-screen bg-[#f2f5fc] dark:bg-[#05060c] text-[#0f111a] dark:text-[#f2f3f7] flex overflow-x-clip">
+      {/* Ambient Living Aurora Backdrop so Frosted Glass Panels Shimmer */}
+      <div aria-hidden="true" className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div className="sonara-aurora-orb -top-32 -left-24 h-[420px] w-[420px] bg-cyan-400/20 dark:bg-cyan-500/18" />
+        <div
+          className="sonara-aurora-orb top-[32%] -right-28 h-[460px] w-[460px] bg-violet-400/20 dark:bg-violet-600/20"
+          style={{ animationDelay: '-4s' }}
+        />
+        <div
+          className="sonara-aurora-orb -bottom-32 left-[28%] h-[380px] w-[380px] bg-fuchsia-400/15 dark:bg-fuchsia-600/16"
+          style={{ animationDelay: '-7s' }}
+        />
+      </div>
+
+      {/* Desktop Collapsible Frosted Glass Sidebar */}
       <aside
         aria-hidden={!sidebarOpen}
-        className={`hidden lg:flex shrink-0 flex-col border-r border-slate-200 dark:border-white/10 bg-white dark:bg-[#0a0a11] sticky top-0 h-screen overflow-hidden transition-all duration-300 ease-in-out ${
+        className={`relative z-20 hidden lg:flex shrink-0 flex-col sonara-glass-bar border-r border-slate-200/70 dark:border-white/10 sticky top-0 h-screen overflow-hidden transition-all duration-300 ease-in-out ${
           sidebarOpen ? 'w-60 opacity-100' : 'w-0 opacity-0 border-r-0 pointer-events-none'
         }`}
       >
@@ -1175,11 +1186,11 @@ export default function App() {
         aria-hidden={!mobileMenuOpen}
       >
         <div
-          className="fixed inset-0 bg-black/65 backdrop-blur-[2px] transition-opacity duration-300"
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300"
           onClick={() => setMobileMenuOpen(false)}
         />
         <aside
-          className={`relative w-60 max-w-[82vw] h-full bg-white dark:bg-[#0a0a11] border-r border-slate-200 dark:border-white/10 z-10 shadow-2xl transform transition-transform duration-300 ease-in-out ${
+          className={`relative w-60 max-w-[82vw] h-full sonara-glass-bar border-r border-slate-200/70 dark:border-white/10 z-10 shadow-2xl transform transition-transform duration-300 ease-in-out ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -1188,16 +1199,16 @@ export default function App() {
       </div>
 
       {/* Main Content Shell */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean Top Header */}
-        <header className="sticky top-0 z-30 h-14 px-4 md:px-8 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 bg-white/85 dark:bg-[#07070c]/85 backdrop-blur-md">
-          <div className="flex items-center gap-3 min-w-0">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
+        {/* Single Unified Frosted Glass Top Header with Global Search Box */}
+        <header className="sticky top-0 z-30 min-h-[64px] py-2 px-3 sm:px-4 md:px-8 flex items-center justify-between gap-3 border-b border-slate-200/70 dark:border-white/10 sonara-glass-bar">
+          <div className="flex items-center gap-2.5 shrink-0">
             {/* Desktop Sidebar Toggle */}
             <button
               type="button"
               onClick={() => setSidebarOpen((open) => !open)}
               aria-label={sidebarOpen ? 'Collapse sidebar' : 'Open sidebar'}
-              className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+              className="hidden lg:inline-flex p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition-colors"
             >
               <List size={20} weight="bold" />
             </button>
@@ -1206,7 +1217,7 @@ export default function App() {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10"
+              className="lg:hidden p-2 rounded-xl hover:bg-white/60 dark:hover:bg-white/10"
             >
               <List size={20} weight="bold" />
             </button>
@@ -1217,25 +1228,44 @@ export default function App() {
               <img
                 src={SONARA_LOGO_URL}
                 alt="SONARA AI"
-                className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
+                className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/20"
               />
             </button>
-            <span className="text-sm font-medium capitalize text-slate-600 dark:text-slate-300 truncate">
+            <span className="hidden md:inline text-sm font-medium capitalize text-slate-600 dark:text-slate-300 truncate max-w-[120px]">
               {route === 'settings'
                 ? 'Settings'
                 : route === 'privacy'
-                  ? 'Privacy Policy'
+                  ? 'Privacy'
                   : route === 'terms'
-                    ? 'Terms & Conditions'
+                    ? 'Terms'
                     : NAV_ITEMS.find((n) => n.id === route)?.label || 'Home'}
             </span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          {/* SINGLE Global Search Box (hidden on Discover where the expanded search box lives) */}
+          {route !== 'discover' ? (
+            <div className="flex-1 max-w-xl mx-auto min-w-0">
+              <LiveSearchBar
+                currentTrackId={currentTrack?.id || null}
+                isPlaying={isPlaying}
+                favoriteTrackIds={favoriteIds}
+                playlists={playlists}
+                placeholder="Search any song, singer, Bollywood, Punjabi, Lo-Fi, Radio..."
+                onPlayTrack={handlePlayTrack}
+                onToggleLike={handleToggleLike}
+                onAddTrackToPlaylist={handleAddTrackToPlaylist}
+                onTrackLoaded={handleRegisterExternalTrack}
+              />
+            </div>
+          ) : (
+            <div className="flex-1" />
+          )}
+
+          <div className="flex items-center gap-2.5 shrink-0">
             {!user && authReady && (
               <button
                 onClick={() => setAuthModalOpen(true)}
-                className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors shadow-lg shadow-blue-600/20"
               >
                 Sign In
               </button>
@@ -1243,7 +1273,7 @@ export default function App() {
             {user && (
               <button
                 onClick={() => setRoute('billing')}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-medium hover:bg-slate-100 dark:hover:bg-white/5 whitespace-nowrap shrink-0 font-mono tabular-nums"
+                className="hidden sm:inline-flex px-3 py-1.5 rounded-xl sonara-glass text-xs font-medium hover:border-cyan-400/40 whitespace-nowrap shrink-0 font-mono tabular-nums"
               >
                 {aiCredits} AI credits
               </button>
@@ -1292,8 +1322,6 @@ export default function App() {
               onTrackLoaded={handleRegisterExternalTrack}
             />
           )}
-
-          {route === 'movies' && <MoviesView />}
 
           {route === 'dj' && (
             <AiDjView
@@ -1504,12 +1532,12 @@ export default function App() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 h-16 lg:hidden border-t border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#09090f]/95 backdrop-blur-xl grid grid-cols-5"
+        className="fixed bottom-0 left-0 right-0 z-40 h-16 lg:hidden border-t border-slate-200/70 dark:border-white/10 sonara-glass-bar grid grid-cols-5"
       >
         {[
           { id: 'home' as NavRoute, label: 'Home', icon: House },
-          { id: 'discover' as NavRoute, label: 'Search', icon: MagnifyingGlass },
-          { id: 'movies' as NavRoute, label: 'Movies', icon: FilmSlate },
+          { id: 'discover' as NavRoute, label: 'Discover', icon: MagnifyingGlass },
+          { id: 'dj' as NavRoute, label: 'AI DJ', icon: Broadcast },
           { id: 'library' as NavRoute, label: 'Library', icon: Books },
           { id: 'billing' as NavRoute, label: 'Premium', icon: Crown },
         ].map((item) => {
@@ -1546,7 +1574,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="sonara-toast-enter fixed bottom-36 lg:bottom-24 right-4 z-50 rounded-lg border border-white/10 bg-[#12121e] text-white px-4 py-2.5 text-xs font-medium shadow-xl"
+          className="sonara-toast-enter sonara-glass fixed bottom-36 lg:bottom-24 right-4 z-50 rounded-xl text-slate-900 dark:text-white px-4 py-2.5 text-xs font-medium shadow-2xl"
         >
           {toast}
         </div>

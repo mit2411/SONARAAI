@@ -3,7 +3,6 @@ export type SubscriptionTier = 'free' | 'premium' | 'creator_pro';
 export type NavRoute =
   | 'home'
   | 'discover'
-  | 'movies'
   | 'dj'
   | 'studio'
   | 'library'

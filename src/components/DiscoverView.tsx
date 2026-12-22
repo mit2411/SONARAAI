@@ -65,7 +65,7 @@ export function DiscoverView({
       </div>
 
       {/* Instant Multi-Source Live Autocomplete Search */}
-      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e0e18] p-5 md:p-6 space-y-3">
+      <div className="sonara-glass rounded-2xl p-5 md:p-6 space-y-3">
         <div className="text-xs font-semibold text-cyan-600 dark:text-cyan-400">
           Instant Live Search
         </div>
@@ -75,7 +75,7 @@ export function DiscoverView({
           favoriteTrackIds={favoriteTrackIds}
           playlists={playlists}
           expandedResults
-          placeholder="Type even 1 letter — Arijit, Darshan, Kesariya, love, sad, lofi, jazz..."
+          placeholder="Type even 1 letter — Arijit, Darshan, Kesariya, Bollywood, Punjabi, lofi..."
           onPlayTrack={onPlayTrack}
           onToggleLike={onToggleLike}
           onAddTrackToPlaylist={onAddTrackToPlaylist}
@@ -84,7 +84,7 @@ export function DiscoverView({
       </div>
 
       {/* Live 24/7 Worldwide Music Channels (Radio Browser + SomaFM) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e0e18] p-5 md:p-6">
+      <div className="sonara-glass rounded-2xl p-5 md:p-6">
         <GlobalRadioPanel
           currentTrackId={currentTrackId}
           isPlaying={isPlaying}
@@ -95,7 +95,7 @@ export function DiscoverView({
       </div>
 
       {/* Live Internet Archive Full-Song Search */}
-      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0c15] p-5 md:p-6">
+      <div className="sonara-glass rounded-2xl p-5 md:p-6">
         <ArchiveSearchPanel
           title="Internet Archive Music Search"
           subtitle="Click Filter to browse real-life singers, choose Public Domain or Creative Commons licenses, and sort by popularity."

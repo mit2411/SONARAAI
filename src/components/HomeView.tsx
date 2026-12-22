@@ -25,7 +25,7 @@ import type {
 } from '../types/sonara';
 import { ArtworkTile } from './ArtworkTile';
 import { GlobalRadioPanel } from './GlobalRadioPanel';
-import { LiveSearchBar, unifiedToPlayableTrack } from './LiveSearchBar';
+import { unifiedToPlayableTrack } from './LiveSearchBar';
 import {
   fetchMoreAudiusSongs,
   fetchNewReleasesFeed,
@@ -335,7 +335,7 @@ export function HomeView({
               <div
                 key={item.id}
                 style={{ animationDelay: `${Math.min(idx * 35, 320)}ms` }}
-                className="group sonara-fade-up sonara-card-lift rounded-2xl border border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#11111b] hover:bg-slate-50 dark:hover:bg-[#181826] p-3"
+                className="group sonara-fade-up sonara-glass-card rounded-2xl p-3"
               >
                 <div className="relative rounded-xl overflow-hidden mb-3 aspect-square">
                   <ArtworkTile
@@ -477,11 +477,11 @@ export function HomeView({
                 Every song you love, streaming in full.
               </h1>
               <p className="text-sm text-slate-300/90 max-w-xl leading-relaxed">
-                Explore complete tracks across Audius, Jamendo Creative Commons & Internet Archive — updated automatically with instant search.
+                Stream complete songs across India &amp; worldwide — Bollywood, Punjabi, South, Filmi soundtracks, Pop, Lo-Fi &amp; 24/7 live radio, auto-refreshing every minute.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -491,7 +491,7 @@ export function HomeView({
                     onNavigate('discover');
                   }
                 }}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-white text-slate-950 hover:bg-slate-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-white text-slate-950 hover:bg-slate-200 text-xs font-semibold transition-all whitespace-nowrap shrink-0 shadow-lg"
               >
                 {featuredActive ? (
                   <Pause size={15} weight="fill" />
@@ -503,33 +503,27 @@ export function HomeView({
 
               <button
                 type="button"
+                onClick={() => onNavigate('discover')}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs font-semibold transition-all whitespace-nowrap shrink-0"
+              >
+                Explore All Songs
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onNavigate('billing')}
-                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-full border border-white/20 bg-white/10 hover:bg-white/15 backdrop-blur-sm text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-full border border-white/20 bg-white/10 hover:bg-white/15 backdrop-blur-md text-white text-xs font-semibold transition-all whitespace-nowrap shrink-0"
               >
                 <Crown size={15} weight="fill" className="text-amber-300" />
                 {isPremium ? 'Premium Active' : 'Go Ad-Free'}
               </button>
-            </div>
-
-            <div className="max-w-xl pt-1">
-              <LiveSearchBar
-                currentTrackId={currentTrackId}
-                isPlaying={isPlaying}
-                favoriteTrackIds={favoriteTrackIds}
-                playlists={playlists}
-                placeholder="Search any song, Arijit Singh, Darshan Raval, lofi, jazz..."
-                onPlayTrack={onPlayTrack}
-                onToggleLike={onToggleLike}
-                onAddTrackToPlaylist={onAddTrackToPlaylist}
-                onTrackLoaded={onTrackLoaded}
-              />
             </div>
           </div>
 
           {/* Right Spotlight Featured Track Card (Desktop) */}
           {featuredItem && (
             <div className="hidden lg:flex lg:col-span-5 xl:col-span-4 justify-end">
-              <div className="sonara-float-slow w-full max-w-xs rounded-2xl border border-white/15 bg-black/50 backdrop-blur-xl p-4 space-y-3.5 shadow-2xl">
+              <div className="sonara-float-slow sonara-glass w-full max-w-xs rounded-2xl !bg-black/35 !border-white/20 p-4 space-y-3.5 shadow-2xl">
                 <div className="flex items-center justify-between text-[11px] text-slate-300">
                   <span className="font-medium text-amber-300">Featured Release</span>
                   <span className="font-mono tabular-nums">{fmtDur(featuredItem.durationSec)}</span>

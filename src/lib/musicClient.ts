@@ -350,11 +350,15 @@ export async function fetchSomaFmChannels(
 
 export type LiveRadioCategoryId =
   | 'hindi'
+  | 'filmi'
   | 'punjabi'
+  | 'south'
   | 'lofi'
   | 'pop'
   | 'hiphop'
   | 'edm'
+  | 'rock'
+  | 'kpop'
   | 'jazz'
   | 'somafm';
 
@@ -367,12 +371,29 @@ export async function fetchLiveRadioByCategory(
     return fetchSomaFmChannels(limit, signal);
   }
   if (category === 'hindi') {
-    const [bollywood, hindi, arijit] = await Promise.all([
+    const [bollywood, hindi, arijit, kumar] = await Promise.all([
       withTimeout(fetchRadioBrowserStations('bollywood', limit, signal, 'tag'), 4000, []),
       withTimeout(fetchRadioBrowserStations('hindi', limit, signal, 'tag'), 4000, []),
       withTimeout(fetchRadioBrowserStations('arijit', 4, signal, 'name'), 3500, []),
+      withTimeout(fetchRadioBrowserStations('kumar sanu', 4, signal, 'name'), 3500, []),
     ]);
-    return dedupeAndRank([...arijit, ...bollywood, ...hindi], '', limit);
+    return dedupeAndRank([...arijit, ...kumar, ...bollywood, ...hindi], '', limit);
+  }
+  if (category === 'filmi') {
+    const [soundtrack, retro, filmi] = await Promise.all([
+      withTimeout(fetchRadioBrowserStations('soundtrack', Math.ceil(limit / 2), signal, 'tag'), 4000, []),
+      withTimeout(fetchRadioBrowserStations('90s', 6, signal, 'tag'), 3500, []),
+      withTimeout(fetchRadioBrowserStations('bollywood', limit, signal, 'name'), 4000, []),
+    ]);
+    return dedupeAndRank([...filmi, ...soundtrack, ...retro], '', limit);
+  }
+  if (category === 'south') {
+    const [tamil, telugu, malayalam] = await Promise.all([
+      withTimeout(fetchRadioBrowserStations('tamil', Math.ceil(limit / 2), signal, 'tag'), 4000, []),
+      withTimeout(fetchRadioBrowserStations('telugu', 6, signal, 'tag'), 3500, []),
+      withTimeout(fetchRadioBrowserStations('malayalam', 6, signal, 'tag'), 3500, []),
+    ]);
+    return dedupeAndRank([...tamil, ...telugu, ...malayalam], '', limit);
   }
   if (category === 'punjabi') {
     const [byTag, byName] = await Promise.all([
@@ -393,6 +414,12 @@ export async function fetchLiveRadioByCategory(
   }
   if (category === 'hiphop') {
     return fetchRadioBrowserStations('hiphop', limit, signal, 'tag');
+  }
+  if (category === 'rock') {
+    return fetchRadioBrowserStations('rock', limit, signal, 'tag');
+  }
+  if (category === 'kpop') {
+    return fetchRadioBrowserStations('kpop', limit, signal, 'tag');
   }
   if (category === 'jazz') {
     const [jazz, classical] = await Promise.all([
@@ -798,12 +825,13 @@ export async function fetchNewReleasesFeed(
   }
 
   const currentYear = String(new Date().getFullYear());
-  const [recentYear, underground, trend, hindiFull, punjabiFull] = await Promise.all([
+  const [recentYear, underground, trend, hindiFull, punjabiFull, soundtrackFull] = await Promise.all([
     withTimeout(fetchAudiusSearch(currentYear, limit + 12, signal, 'recent'), 4000, []),
     withTimeout(fetchAudiusUndergroundTrending(limit + 8, signal), 4000, []),
     withTimeout(fetchAudiusTrending(limit + 6, signal), 4000, []),
     withTimeout(fetchAudiusSearch('hindi bollywood', limit + 8, signal), 4000, []),
     withTimeout(fetchAudiusSearch('punjabi song', limit + 6, signal), 4000, []),
+    withTimeout(fetchAudiusSearch('soundtrack theme', limit + 6, signal), 4000, []),
   ]);
 
   // Prefer normal full-length songs (40s to 15m) over 1-hour radio/podcast shows in New Releases
@@ -817,6 +845,7 @@ export async function fetchNewReleasesFeed(
     sortNewest(onlySongs(recentYear)),
     sortNewest(onlySongs(underground)),
     sortNewest(onlySongs(hindiFull)),
+    sortNewest(onlySongs(soundtrackFull)),
     sortNewest(onlySongs(punjabiFull)),
     sortNewest(onlySongs(trend)),
   ];

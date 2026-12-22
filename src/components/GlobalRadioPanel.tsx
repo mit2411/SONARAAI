@@ -15,11 +15,15 @@ interface GlobalRadioPanelProps {
 
 const RADIO_TABS: Array<{ id: LiveRadioCategoryId; label: string }> = [
   { id: 'hindi', label: 'Hindi & Bollywood' },
+  { id: 'filmi', label: 'Filmi & OST' },
   { id: 'punjabi', label: 'Punjabi' },
+  { id: 'south', label: 'Tamil & South' },
   { id: 'lofi', label: 'Lo-Fi & Chill' },
   { id: 'pop', label: 'Pop & Hits' },
+  { id: 'kpop', label: 'K-Pop & Asia' },
   { id: 'hiphop', label: 'Hip-Hop' },
   { id: 'edm', label: 'EDM' },
+  { id: 'rock', label: 'Rock' },
   { id: 'jazz', label: 'Jazz & Classical' },
   { id: 'somafm', label: 'SomaFM Ad-Free' },
 ];
@@ -129,10 +133,10 @@ export function GlobalRadioPanel({
                 type="button"
                 onClick={() => handlePlay(st)}
                 style={{ animationDelay: `${Math.min(idx * 30, 260)}ms` }}
-                className={`group sonara-fade-up sonara-card-lift rounded-2xl border p-3 text-left flex items-center gap-3 ${
+                className={`group sonara-fade-up sonara-glass-card rounded-2xl p-3 text-left flex items-center gap-3 ${
                   currentTrackId === st.id
-                    ? 'border-amber-400/70 bg-amber-500/[0.08]'
-                    : 'border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#11111b] hover:bg-slate-50 dark:hover:bg-[#181826]'
+                    ? '!border-amber-400/70 !bg-amber-500/15'
+                    : ''
                 }`}
               >
                 <div className="relative shrink-0 rounded-xl overflow-hidden">
