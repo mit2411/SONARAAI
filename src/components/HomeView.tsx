@@ -272,13 +272,14 @@ export function HomeView({
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {items.map((item) => {
+          {items.map((item, idx) => {
             const active = currentTrackId === item.id && isPlaying;
             const liked = favoriteTrackIds.includes(item.id);
             return (
               <div
                 key={item.id}
-                className="group rounded-2xl border border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#11111b] hover:bg-slate-50 dark:hover:bg-[#181826] p-3 transition-all duration-200"
+                style={{ animationDelay: `${Math.min(idx * 35, 320)}ms` }}
+                className="group sonara-fade-up sonara-card-lift rounded-2xl border border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#11111b] hover:bg-slate-50 dark:hover:bg-[#181826] p-3"
               >
                 <div className="relative rounded-xl overflow-hidden mb-3 aspect-square">
                   <ArtworkTile
@@ -304,6 +305,16 @@ export function HomeView({
                         <Play size={18} weight="fill" className="ml-0.5" />
                       )}
                     </button>
+                  )}
+                  {active && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute bottom-3 left-3 flex items-end gap-0.5 h-4 px-1.5 py-1 rounded bg-black/65 backdrop-blur-sm"
+                    >
+                      <span className="w-0.5 h-full bg-cyan-400 rounded-full sonara-eq-bar" />
+                      <span className="w-0.5 h-full bg-cyan-300 rounded-full sonara-eq-bar" style={{ animationDelay: '180ms' }} />
+                      <span className="w-0.5 h-full bg-cyan-400 rounded-full sonara-eq-bar" style={{ animationDelay: '360ms' }} />
+                    </div>
                   )}
                 </div>
 
@@ -460,7 +471,7 @@ export function HomeView({
           {/* Right Spotlight Featured Track Card (Desktop) */}
           {featuredItem && (
             <div className="hidden lg:flex lg:col-span-5 xl:col-span-4 justify-end">
-              <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-black/50 backdrop-blur-xl p-4 space-y-3.5 shadow-2xl">
+              <div className="sonara-float-slow w-full max-w-xs rounded-2xl border border-white/15 bg-black/50 backdrop-blur-xl p-4 space-y-3.5 shadow-2xl">
                 <div className="flex items-center justify-between text-[11px] text-slate-300">
                   <span className="font-medium text-amber-300">Featured Release</span>
                   <span className="font-mono tabular-nums">{fmtDur(featuredItem.durationSec)}</span>

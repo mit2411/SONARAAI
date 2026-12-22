@@ -21,6 +21,7 @@ import {
   Compass,
   CreditCard,
   Crown,
+  FilmSlate,
   GearSix,
   Headphones,
   House,
@@ -75,6 +76,7 @@ import { AiDjView } from './components/AiDjView';
 import { AiStudioView } from './components/AiStudioView';
 import { AuthModal } from './components/AuthModal';
 import { BillingView, UPI_MERCHANT_ID } from './components/BillingView';
+import { MoviesView } from './components/MoviesView';
 import { CommunityView } from './components/CommunityView';
 import { CreatorView } from './components/CreatorView';
 import { DiscoverView } from './components/DiscoverView';
@@ -131,6 +133,7 @@ function loadMonetizationState(): PersistedMonetization {
 const NAV_ITEMS: Array<{ id: NavRoute; label: string; icon: typeof House; group: 'listen' | 'create' | 'manage' }> = [
   { id: 'home', label: 'Home', icon: House, group: 'listen' },
   { id: 'discover', label: 'Discover', icon: Compass, group: 'listen' },
+  { id: 'movies', label: 'Movies & Series', icon: FilmSlate, group: 'listen' },
   { id: 'dj', label: 'AI DJ', icon: Broadcast, group: 'listen' },
   { id: 'library', label: 'Library', icon: Books, group: 'listen' },
   { id: 'studio', label: 'AI Studio', icon: MicrophoneStage, group: 'create' },
@@ -1250,6 +1253,7 @@ export default function App() {
 
         {/* Scrollable Workspace Viewport */}
         <main className="flex-1 px-4 md:px-8 pt-6 pb-36 lg:pb-28 max-w-[1400px] w-full mx-auto">
+          <div key={route} className="sonara-page-enter">
           {route === 'home' && (
             <HomeView
               tracks={tracks.filter((t) => t.approvalStatus === 'approved')}
@@ -1288,6 +1292,8 @@ export default function App() {
               onTrackLoaded={handleRegisterExternalTrack}
             />
           )}
+
+          {route === 'movies' && <MoviesView />}
 
           {route === 'dj' && (
             <AiDjView
@@ -1455,6 +1461,7 @@ export default function App() {
               onBack={() => navTo('home')}
             />
           )}
+          </div>
         </main>
       </div>
 
@@ -1497,11 +1504,12 @@ export default function App() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 h-16 lg:hidden border-t border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#09090f]/95 backdrop-blur-xl grid grid-cols-4"
+        className="fixed bottom-0 left-0 right-0 z-40 h-16 lg:hidden border-t border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#09090f]/95 backdrop-blur-xl grid grid-cols-5"
       >
         {[
           { id: 'home' as NavRoute, label: 'Home', icon: House },
           { id: 'discover' as NavRoute, label: 'Search', icon: MagnifyingGlass },
+          { id: 'movies' as NavRoute, label: 'Movies', icon: FilmSlate },
           { id: 'library' as NavRoute, label: 'Library', icon: Books },
           { id: 'billing' as NavRoute, label: 'Premium', icon: Crown },
         ].map((item) => {
@@ -1538,7 +1546,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-36 lg:bottom-24 right-4 z-50 rounded-lg border border-white/10 bg-[#12121e] text-white px-4 py-2.5 text-xs font-medium shadow-xl"
+          className="sonara-toast-enter fixed bottom-36 lg:bottom-24 right-4 z-50 rounded-lg border border-white/10 bg-[#12121e] text-white px-4 py-2.5 text-xs font-medium shadow-xl"
         >
           {toast}
         </div>

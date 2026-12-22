@@ -11,6 +11,7 @@ import {
   ArrowSquareOut,
   CheckCircle,
   CircleNotch,
+  Copy,
   EnvelopeSimple,
   LockKey,
   User,
@@ -41,6 +42,7 @@ export function AuthModal({ open, onClose, onOpenLegal, inline = false }: AuthMo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showDomainHelp, setShowDomainHelp] = useState(false);
+  const [copiedHost, setCopiedHost] = useState(false);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -177,7 +179,7 @@ export function AuthModal({ open, onClose, onOpenLegal, inline = false }: AuthMo
 
   const card = (
     <div
-      className={`w-full max-w-md ${
+      className={`sonara-modal-enter w-full max-w-md ${
         inline ? '' : 'max-h-[92vh] overflow-y-auto'
       } rounded-2xl border border-slate-200 dark:border-white/12 bg-white/95 dark:bg-[#0e0e18]/95 backdrop-blur-xl text-slate-900 dark:text-[#f2f3f7] p-6 sm:p-7 shadow-2xl`}
     >
@@ -287,10 +289,27 @@ export function AuthModal({ open, onClose, onOpenLegal, inline = false }: AuthMo
             <span>{error}</span>
           </div>
           {showDomainHelp && (
-            <div className="pl-6 space-y-1.5 text-[11px]">
-              <div>
-                Add <code className="font-mono font-semibold text-white bg-black/30 px-1.5 py-0.5 rounded">{currentHost}</code> under{' '}
-                <strong>Authorized domains</strong> in Firebase Console.
+            <div className="pl-6 space-y-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span>Add</span>
+                <code className="font-mono font-semibold text-white bg-black/40 px-1.5 py-0.5 rounded break-all">
+                  {currentHost}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(currentHost);
+                    setCopiedHost(true);
+                    window.setTimeout(() => setCopiedHost(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 font-medium"
+                >
+                  <Copy size={11} />
+                  {copiedHost ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+              <div className="text-slate-600 dark:text-slate-300">
+                Keep <strong>both</strong> <code className="font-mono">mit2411.github.io</code> and this preview domain inside <strong>Authorized domains</strong>.
               </div>
               <a
                 href={FIREBASE_AUTH_SETTINGS_URL}
