@@ -16,6 +16,54 @@ const QUICK_PROMPTS = [
   'What should I listen to after a rainy evening commute?',
 ];
 
+function buildLocalDjResponse(prompt: string, catalog: Track[]) {
+  const clean = prompt.toLowerCase();
+  const tokens = clean.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  const wantsFast = /\b(run|workout|gym|fast|high|energy|party|dance|edm|cardio|bpm)\b/.test(clean);
+  const wantsCalm = /\b(night|sleep|rain|calm|chill|focus|cod|study|ambient|relax|lofi|lo-fi|commute|evening)\b/.test(clean);
+  const wantsIndian = /\b(india|indian|hindi|bollywood|arijit|darshan|raga|punjabi|sitar|fusion|desh|monsoon)\b/.test(clean);
+
+  const scored = catalog.map((t) => {
+    const hay = `${t.title} ${t.artistName} ${t.genre} ${t.mood} ${t.region}`.toLowerCase();
+    let score = 0;
+    for (const tok of tokens) {
+      if (hay.includes(tok)) score += 18;
+    }
+    if (wantsFast && t.bpm >= 115) score += 22;
+    if (wantsCalm && t.bpm <= 108) score += 22;
+    if (wantsIndian && (t.region === 'India' || /hindi|indian|bollywood|raga|sitar|punjabi/i.test(hay))) {
+      score += 24;
+    }
+    if (t.isFullTrack || t.audioUrl) score += 6;
+    return { track: t, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const picked = scored.slice(0, 4).map((s) => s.track);
+  const titleHint = wantsFast
+    ? 'High-Tempo Momentum Mix'
+    : wantsIndian
+      ? 'Indian Fusion Night Session'
+      : wantsCalm
+        ? 'Late-Night Focus & Calm'
+        : 'SONARA Curated Session';
+  const vibeNote = wantsFast
+    ? 'higher-BPM rhythms to keep your pace steady'
+    : wantsIndian
+      ? 'expressive Indian-inspired melodies and atmospheric grooves'
+      : wantsCalm
+        ? 'warm, focused textures built for deep listening'
+        : 'full-length tracks matching your request';
+
+  return {
+    reply: picked.length
+      ? `Pulled ${picked.length} full-length tracks from your loaded SONARA catalog focused on ${vibeNote}. Hit any track below to start streaming, or save the set as a playlist.`
+      : 'Your catalog is still loading tracks. Try searching a song on Home or Discover, then ask me again to build your set.',
+    recommendedTrackIds: picked.map((t) => t.id),
+    playlistTitle: titleHint,
+  };
+}
+
 export function AiDjView({ tracks, onPlayTrack, onSavePlaylist }: AiDjViewProps) {
   const [messages, setMessages] = useState<DjMessage[]>([
     {
@@ -42,39 +90,54 @@ export function AiDjView({ tracks, onPlayTrack, onSavePlaylist }: AiDjViewProps)
     setError('');
 
     try {
-      const res = await fetch('/api/ai/dj', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: clean,
-          history: nextHistory.slice(-8).map((m) => ({ role: m.role, content: m.content })),
-          catalog: tracks.map((t) => ({
-            id: t.id,
-            title: t.title,
-            artist: t.artistName,
-            genre: t.genre,
-            mood: t.mood,
-            region: t.region,
-            bpm: t.bpm,
-          })),
-        }),
-      });
-      const data = (await res.json()) as {
+      let replyPayload: {
         reply?: string;
         recommendedTrackIds?: string[];
         playlistTitle?: string;
-        error?: string;
-      };
-      if (!res.ok) throw new Error(data.error || 'DJ response unavailable.');
+      } | null = null;
+
+      try {
+        const res = await fetch('/api/ai/dj', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: clean,
+            history: nextHistory.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+            catalog: tracks.map((t) => ({
+              id: t.id,
+              title: t.title,
+              artist: t.artistName,
+              genre: t.genre,
+              mood: t.mood,
+              region: t.region,
+              bpm: t.bpm,
+            })),
+          }),
+        });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('application/json')) {
+          replyPayload = (await res.json()) as {
+            reply?: string;
+            recommendedTrackIds?: string[];
+            playlistTitle?: string;
+          };
+        }
+      } catch {
+        replyPayload = null;
+      }
+
+      const finalPayload = replyPayload?.reply
+        ? replyPayload
+        : buildLocalDjResponse(clean, tracks);
 
       setMessages((prev) => [
         ...prev,
         {
           id: `a_${Date.now()}`,
           role: 'assistant',
-          content: data.reply || 'Here is what I pulled for your session.',
-          recommendedTrackIds: data.recommendedTrackIds || [],
-          playlistTitle: data.playlistTitle,
+          content: finalPayload.reply || 'Here is what I pulled for your session.',
+          recommendedTrackIds: finalPayload.recommendedTrackIds || [],
+          playlistTitle: finalPayload.playlistTitle,
         },
       ]);
     } catch (err) {
@@ -100,7 +163,7 @@ export function AiDjView({ tracks, onPlayTrack, onSavePlaylist }: AiDjViewProps)
             .filter((t): t is Track => Boolean(t));
 
           return (
-            <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+            <div key={msg.id} className={`sonara-fade-up flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
               <div
                 className={`max-w-2xl rounded-xl px-4 py-3 text-sm leading-relaxed ${
                   msg.role === 'user'
@@ -118,7 +181,7 @@ export function AiDjView({ tracks, onPlayTrack, onSavePlaylist }: AiDjViewProps)
                       <button
                         key={track.id}
                         onClick={() => onPlayTrack(track, recs)}
-                        className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#090910] hover:border-blue-500/50 text-left transition-colors"
+                        className="sonara-card-lift flex items-center gap-3 p-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#090910] hover:border-blue-500/50 text-left"
                       >
                         <ArtworkTile
                           src={track.coverUrl}

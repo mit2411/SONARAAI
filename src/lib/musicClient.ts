@@ -120,9 +120,11 @@ interface AudiusTrack {
 function mapAudiusTrack(t: AudiusTrack, baseUrl: string): UnifiedMusicTrack | null {
   if (!t?.id || !t.title || t.is_streamable === false) return null;
   const durationSec = Number.isFinite(t.duration) && (t.duration || 0) > 0 ? Math.round(t.duration!) : 180;
-  // Filter out tiny ringtone/preview clips (< 40s) so only full songs appear
+  // Filter out tiny ringtone/preview clips (< 40s) and podcast/talk-show clutter
   if (durationSec < 40) return null;
-  if (/\b(ringtone|snippet|30\s*sec)\b/i.test(t.title)) return null;
+  if (/\b(ringtone|snippet|30\s*sec|podcast|radio\s*#|talk\s+show|episode\s*#?\d*|interview|the\s+\w+\s+show|audiobook|chapter\s+\d+)\b/i.test(t.title)) {
+    return null;
+  }
 
   const cover =
     t.artwork?.['480x480'] || t.artwork?.['1000x1000'] || t.artwork?.['150x150'] || '';
@@ -208,11 +210,14 @@ async function fetchAudiusUndergroundTrending(
 
 async function fetchAudiusTrending(
   limit: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  genre?: string,
+  time: 'week' | 'month' | 'allTime' = 'week'
 ): Promise<UnifiedMusicTrack[]> {
   try {
+    const genreParam = genre ? `&genre=${encodeURIComponent(genre)}` : '';
     const result = await fetchAudiusJson(
-      `/tracks/trending?time=week&limit=${limit}&app_name=${AUDIUS_APP_NAME}`,
+      `/tracks/trending?time=${time}&limit=${limit}${genreParam}&app_name=${AUDIUS_APP_NAME}`,
       signal
     );
     if (!result?.data) return [];
@@ -352,7 +357,7 @@ export async function searchMusicUnified(options: {
   country?: string;
   signal?: AbortSignal;
 }): Promise<SearchResponse> {
-  const { query, source = 'all', limit = 24, country = 'IN', signal } = options;
+  const { query, source = 'all', limit = 40, country = 'IN', signal } = options;
   const trimmed = query.trim();
   if (!trimmed) return { tracks: [] };
 
@@ -422,18 +427,32 @@ export async function searchMusicUnified(options: {
   let extraAudius: UnifiedMusicTrack[] = [];
   let extraArchive: UnifiedMusicTrack[] = [];
 
-  // Multi-word / partial keyword fallback so users always get full-length playable tracks
-  if (audius.length + archive.length < 6) {
+  // Multi-word / partial keyword fallback so users always get rich full-length results
+  if (audius.length + archive.length < 8) {
     const words = normalizeText(trimmed)
       .split(' ')
       .filter((w) => w.length >= 3);
-    const fallbackQuery = words.length > 1 ? words[0] : '';
-    if (fallbackQuery) {
+    const firstWord = words.length > 1 ? words[0] : '';
+    const lastDistinct =
+      words.length > 1 ? [...words].reverse().find((w) => w !== firstWord) || '' : '';
+    const longestWord =
+      words.length > 1 ? [...words].sort((a, b) => b.length - a.length)[0] : '';
+    const fallbackTerms = Array.from(
+      new Set([firstWord, lastDistinct, longestWord].filter(Boolean))
+    ).slice(0, 2);
+
+    if (fallbackTerms.length > 0) {
       relatedUsed = true;
-      [extraAudius, extraArchive] = await Promise.all([
-        wantsAudius ? withTimeout(fetchAudiusSearch(fallbackQuery, 14, signal), 3000, []) : Promise.resolve([]),
-        wantsArchive ? withTimeout(fetchArchiveSearch(fallbackQuery, 5, signal), 2500, []) : Promise.resolve([]),
-      ]);
+      const extraLists = await Promise.all(
+        fallbackTerms.flatMap((term) => [
+          wantsAudius ? withTimeout(fetchAudiusSearch(term, 18, signal), 3200, []) : Promise.resolve([]),
+          wantsArchive ? withTimeout(fetchArchiveSearch(term, 5, signal), 2500, []) : Promise.resolve([]),
+        ])
+      );
+      extraLists.forEach((list, idx) => {
+        if (idx % 2 === 0) extraAudius.push(...list);
+        else extraArchive.push(...list);
+      });
     }
   }
 
@@ -478,10 +497,30 @@ export async function fetchTrendingFeed(
   }
 
   const key = artist.toLowerCase();
-  if (key === 'worldwide' || key === 'openverse') {
-    const trend = await fetchAudiusTrending(limit + 10, signal);
-    const sliced = key === 'openverse' ? trend.slice(Math.min(4, trend.length)) : trend;
-    return dedupeAndRank(sliced, '', limit);
+  if (key === 'worldwide') {
+    const [trendWeek, popTrend, hipHopTrend] = await Promise.all([
+      withTimeout(fetchAudiusTrending(limit + 12, signal, undefined, 'week'), 4000, []),
+      withTimeout(fetchAudiusTrending(8, signal, 'Pop', 'month'), 3500, []),
+      withTimeout(fetchAudiusTrending(8, signal, 'Hip-Hop/Rap', 'month'), 3500, []),
+    ]);
+    return dedupeAndRank([...trendWeek, ...popTrend, ...hipHopTrend], '', limit);
+  }
+  if (key === 'openverse') {
+    const [electronic, lofi, ambient, rnb] = await Promise.all([
+      withTimeout(fetchAudiusTrending(10, signal, 'Electronic', 'month'), 3800, []),
+      withTimeout(fetchAudiusSearch('lofi chill instrumental', 10, signal), 3800, []),
+      withTimeout(fetchAudiusTrending(10, signal, 'Ambient', 'month'), 3800, []),
+      withTimeout(fetchAudiusTrending(8, signal, 'R&B/Soul', 'month'), 3500, []),
+    ]);
+    const interleaved: UnifiedMusicTrack[] = [];
+    const buckets = [lofi, electronic, ambient, rnb];
+    const maxLen = Math.max(0, ...buckets.map((b) => b.length));
+    for (let i = 0; i < maxLen; i++) {
+      for (const b of buckets) {
+        if (b[i]) interleaved.push(b[i]);
+      }
+    }
+    return dedupeAndRank(interleaved, '', limit);
   }
 
   const [audius, archive] = await Promise.all([
@@ -519,11 +558,12 @@ export async function fetchNewReleasesFeed(
   }
 
   const currentYear = String(new Date().getFullYear());
-  const [recentYear, underground, trend, hindiFull] = await Promise.all([
-    withTimeout(fetchAudiusSearch(currentYear, limit + 10, signal, 'recent'), 4000, []),
-    withTimeout(fetchAudiusUndergroundTrending(limit + 6, signal), 4000, []),
-    withTimeout(fetchAudiusTrending(limit + 4, signal), 4000, []),
-    withTimeout(fetchAudiusSearch('hindi bollywood', limit + 6, signal), 4000, []),
+  const [recentYear, underground, trend, hindiFull, punjabiFull] = await Promise.all([
+    withTimeout(fetchAudiusSearch(currentYear, limit + 12, signal, 'recent'), 4000, []),
+    withTimeout(fetchAudiusUndergroundTrending(limit + 8, signal), 4000, []),
+    withTimeout(fetchAudiusTrending(limit + 6, signal), 4000, []),
+    withTimeout(fetchAudiusSearch('hindi bollywood', limit + 8, signal), 4000, []),
+    withTimeout(fetchAudiusSearch('punjabi song', limit + 6, signal), 4000, []),
   ]);
 
   // Prefer normal full-length songs (40s to 15m) over 1-hour radio/podcast shows in New Releases
@@ -537,6 +577,7 @@ export async function fetchNewReleasesFeed(
     sortNewest(onlySongs(recentYear)),
     sortNewest(onlySongs(underground)),
     sortNewest(onlySongs(hindiFull)),
+    sortNewest(onlySongs(punjabiFull)),
     sortNewest(onlySongs(trend)),
   ];
 

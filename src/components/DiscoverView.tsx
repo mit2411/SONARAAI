@@ -117,7 +117,7 @@ export function DiscoverView({
                   setSelectedSinger(singer);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`group rounded-xl border p-4 text-left transition-all bg-gradient-to-br ${singer.gradient} text-white ${
+                className={`group sonara-card-lift sonara-fade-up rounded-xl border p-4 text-left bg-gradient-to-br ${singer.gradient} text-white ${
                   active
                     ? 'border-cyan-400 ring-1 ring-cyan-400/50'
                     : 'border-white/10 hover:border-cyan-400/40'

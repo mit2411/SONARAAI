@@ -106,7 +106,7 @@ export function CommunityView({
               return (
                 <article
                   key={post.id}
-                  className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-5 space-y-3"
+                  className="sonara-card-lift sonara-fade-up rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-5 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>

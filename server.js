@@ -1179,7 +1179,7 @@ async function startServer() {
     merged.sort((a, b) => scoreTrackMatch(b, q) - scoreTrackMatch(a, q));
     res.json({ tracks: merged.slice(0, limit), query: q, sourcesUsed, relatedUsed });
   });
-  const NEW_RELEASES_TTL_MS = 5 * 60 * 1e3;
+  const NEW_RELEASES_TTL_MS = 60 * 1e3;
   let newReleasesCache = null;
   app.get("/api/music/new-releases", async (req, res) => {
     const force = req.query.force === "1";
@@ -1688,6 +1688,16 @@ Minutes listened: ${totalMinutes}`,
       });
     }
   });
+  app.get("/api/payments/status", (_req, res) => {
+    const keyId = process.env.RAZORPAY_KEY_ID?.trim() || "";
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || "";
+    const configured = Boolean(keyId && keySecret);
+    res.json({
+      configured,
+      mode: configured ? keyId.startsWith("rzp_test_") ? "razorpay_test" : "razorpay_live" : "upi_manual",
+      keyId: configured ? keyId : void 0
+    });
+  });
   app.post("/api/payments/razorpay/create-order", async (req, res) => {
     const parsed = razorpayOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -1775,6 +1785,37 @@ Minutes listened: ${totalMinutes}`,
       paymentId: razorpay_payment_id,
       orderId: razorpay_order_id
     });
+  });
+  const resolveSiteBaseUrl = (req) => {
+    const configured = process.env.APP_URL?.trim();
+    if (configured) return configured.replace(/\/+$/, "");
+    const proto = req.headers["x-forwarded-proto"]?.split(",")[0]?.trim() || req.protocol || "https";
+    const host = req.headers["x-forwarded-host"]?.split(",")[0]?.trim() || req.get("host") || "mit2411.github.io/SONARAAI";
+    return `${proto}://${host}`;
+  };
+  app.get("/robots.txt", (req, res) => {
+    const base = resolveSiteBaseUrl(req);
+    res.type("text/plain").send(`User-agent: *
+Allow: /
+
+Sitemap: ${base}/sitemap.xml
+`);
+  });
+  app.get("/sitemap.xml", (req, res) => {
+    const base = resolveSiteBaseUrl(req);
+    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    res.type("application/xml").send(
+      `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${base}/</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+`
+    );
   });
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import("vite");

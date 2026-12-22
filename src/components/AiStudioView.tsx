@@ -57,6 +57,12 @@ export function AiStudioView({
           instruments: selectedInstruments,
         }),
       });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        throw new Error(
+          'Server-side AI audio synthesis is only available on the full backend server. On static hosting (like Netlify), please run the app with the Express server enabled.'
+        );
+      }
       const data = (await res.json()) as {
         audioBase64?: string;
         mimeType?: string;
@@ -118,6 +124,12 @@ export function AiStudioView({
           language,
         }),
       });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        throw new Error(
+          'Server-side AI lyric generation is only available on the full backend server. On static hosting (like Netlify), please run the app with the Express server enabled.'
+        );
+      }
       const data = (await res.json()) as {
         title?: string;
         keySignature?: string;

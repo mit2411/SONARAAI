@@ -87,6 +87,8 @@ export function MoviesView() {
     <div className="space-y-8 pb-10">
       {/* Animated Cinema Hero */}
       <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-[#0e1026] via-[#121630] to-[#0a0c18] sonara-gradient-animate text-white p-6 md:p-9 shadow-2xl">
+        <div className="sonara-aurora-orb -top-20 -left-12 h-64 w-64 bg-cyan-500/30" />
+        <div className="sonara-aurora-orb -bottom-20 right-12 h-72 w-72 bg-fuchsia-600/25" style={{ animationDelay: '-3.5s' }} />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <div className="inline-flex items-center gap-2 text-xs font-medium text-cyan-300">

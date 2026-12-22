@@ -124,27 +124,50 @@ export function HomeView({
       else setLoadingTrending(true);
 
       const [newRes, arijitList, darshanList, globalList, studioList] = await Promise.all([
-        fetchNewReleasesFeed(12, force).catch(() => ({
+        fetchNewReleasesFeed(16, force).catch(() => ({
           tracks: [] as UnifiedMusicTrack[],
           lastUpdated: new Date().toISOString(),
         })),
-        fetchTrendingFeed('Arijit Singh', 12).catch(() => [] as UnifiedMusicTrack[]),
-        fetchTrendingFeed('Darshan Raval', 12).catch(() => [] as UnifiedMusicTrack[]),
-        fetchTrendingFeed('worldwide', 12).catch(() => [] as UnifiedMusicTrack[]),
-        fetchTrendingFeed('openverse', 12).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('Arijit Singh', 16).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('Darshan Raval', 16).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('worldwide', 20).catch(() => [] as UnifiedMusicTrack[]),
+        fetchTrendingFeed('openverse', 20).catch(() => [] as UnifiedMusicTrack[]),
       ]);
 
-      const freshNew = newRes.tracks || [];
+      const usedIds = new Set<string>();
+      const pickUnique = (list: UnifiedMusicTrack[], cap = 12): UnifiedMusicTrack[] => {
+        const out: UnifiedMusicTrack[] = [];
+        for (const item of list) {
+          if (out.length >= cap) break;
+          if (!item.audioUrl || usedIds.has(item.id)) continue;
+          usedIds.add(item.id);
+          out.push(item);
+        }
+        return out;
+      };
+
+      const freshNew = pickUnique(newRes.tracks || [], 12);
+      const uniqueArijit = pickUnique(arijitList, 12);
+      const uniqueDarshan = pickUnique(darshanList, 12);
+      const uniqueStudio = pickUnique(studioList, 12);
+      const uniqueGlobal = pickUnique(globalList, 12);
+
       setNewReleases(freshNew);
-      setArijitTracks(arijitList);
-      setDarshanTracks(darshanList);
-      setGlobalTracks(globalList);
-      setStudioTracks(studioList);
+      setArijitTracks(uniqueArijit);
+      setDarshanTracks(uniqueDarshan);
+      setStudioTracks(uniqueStudio);
+      setGlobalTracks(uniqueGlobal);
       setLastUpdated(newRes.lastUpdated || new Date().toISOString());
       setLoadingTrending(false);
       setRefreshing(false);
 
-      const seedPool = freshNew.length > 0 ? freshNew : arijitList;
+      const seedPool = [
+        ...freshNew,
+        ...uniqueArijit,
+        ...uniqueDarshan,
+        ...uniqueStudio,
+        ...uniqueGlobal,
+      ];
       if (seedPool.length > 0 && onSeedInitialQueue) {
         onSeedInitialQueue(seedPool.filter((t) => Boolean(t.audioUrl)).map(unifiedToPlayableTrack));
       }
@@ -406,6 +429,8 @@ export function HomeView({
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#07070d]/95 via-[#090914]/82 to-[#090914]/45" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#07070d]/90 via-transparent to-[#07070d]/35" />
+          <div className="sonara-aurora-orb -top-20 -left-16 h-72 w-72 bg-cyan-500/30" />
+          <div className="sonara-aurora-orb -bottom-24 right-10 h-80 w-80 bg-violet-600/30" style={{ animationDelay: '-4s' }} />
         </div>
 
         <div className="relative z-20 p-6 md:p-9 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
@@ -542,7 +567,7 @@ export function HomeView({
               key={mix.id}
               type="button"
               onClick={mix.onClick}
-              className="group relative aspect-[16/10] rounded-2xl overflow-hidden text-left border border-slate-200/80 dark:border-white/10 shadow-md"
+              className="group sonara-card-lift relative aspect-[16/10] rounded-2xl overflow-hidden text-left border border-slate-200/80 dark:border-white/10 shadow-md"
             >
               <img
                 src={mix.image}
@@ -666,8 +691,8 @@ export function HomeView({
 
       {(activeTab === 'all' || activeTab === 'studio') &&
         renderTrackSection(
-          'Open Studio Releases',
-          'Studio-quality Creative Commons tracks sourced live from Jamendo via Openverse.',
+          'Open Studio & Lo-Fi',
+          'Full-length Electronic, Lo-Fi, Ambient & Soul releases curated from Audius & open creators.',
           studioTracks,
           'from-indigo-950 via-purple-950 to-slate-950'
         )}

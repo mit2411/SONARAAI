@@ -131,7 +131,11 @@ export function SettingsView({
     setSpotifyLoading(true);
     try {
       const res = await fetch('/api/auth/spotify/status', { credentials: 'include' });
-      if (!res.ok) throw new Error('Unable to check Spotify status.');
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok || !ct.includes('application/json')) {
+        setSpotifyStatus({ configured: false, connected: false });
+        return;
+      }
       const data = (await res.json()) as SpotifyStatus;
       setSpotifyStatus(data);
     } catch {
@@ -181,6 +185,12 @@ export function SettingsView({
     setSpotifyBusy(true);
     try {
       const res = await fetch('/api/auth/spotify/url', { credentials: 'include' });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        setSpotifyError('Spotify OAuth requires the backend server to be active.');
+        setSpotifyBusy(false);
+        return;
+      }
       const data = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !data.url) {
         setSpotifyError(data.error || 'Spotify OAuth is not configured yet.');

@@ -149,11 +149,11 @@ export function CreatorView({
 
       {/* KPI Strip — honest real values, never fake earnings */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4">
+        <div className="sonara-card-lift sonara-fade-up rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4">
           <div className="text-xs text-slate-500">Published Uploads</div>
           <div className="text-2xl font-semibold font-mono tabular-nums mt-1">{creatorTracks.length}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4">
+        <div className="sonara-card-lift sonara-fade-up rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4" style={{ animationDelay: '60ms' }}>
           <div className="text-xs text-slate-500">Verified Streams</div>
           <div className="text-2xl font-semibold font-mono tabular-nums mt-1">{totalRealPlays}</div>
         </div>

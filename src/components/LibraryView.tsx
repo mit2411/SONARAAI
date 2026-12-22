@@ -85,37 +85,87 @@ export function LibraryView({
     setMagicBusy(true);
     setMagicError('');
     try {
-      const res = await fetch('/api/ai/playlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: magicPrompt.trim(),
-          catalog: tracks.map((t) => ({
-            id: t.id,
-            title: t.title,
-            artist: t.artistName,
-            genre: t.genre,
-            mood: t.mood,
-            region: t.region,
-            bpm: t.bpm,
-          })),
-        }),
-      });
-      const data = (await res.json()) as {
+      const promptClean = magicPrompt.trim();
+      let payload: {
         name?: string;
         description?: string;
         mood?: string;
         trackIds?: string[];
-        error?: string;
-      };
-      if (!res.ok) throw new Error(data.error || 'AI Playlist Magic failed.');
+      } | null = null;
+
+      try {
+        const res = await fetch('/api/ai/playlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: promptClean,
+            catalog: tracks.map((t) => ({
+              id: t.id,
+              title: t.title,
+              artist: t.artistName,
+              genre: t.genre,
+              mood: t.mood,
+              region: t.region,
+              bpm: t.bpm,
+            })),
+          }),
+        });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('application/json')) {
+          payload = (await res.json()) as {
+            name?: string;
+            description?: string;
+            mood?: string;
+            trackIds?: string[];
+          };
+        }
+      } catch {
+        payload = null;
+      }
+
+      if (!payload || !payload.trackIds?.length) {
+        const lower = promptClean.toLowerCase();
+        const tokens = lower.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+        const wantsFast = /\b(run|workout|gym|fast|energy|party|dance|edm|cardio)\b/.test(lower);
+        const wantsCalm = /\b(night|rain|monsoon|calm|chill|focus|study|sleep|ambient|lofi|lo-fi|warm|synth)\b/.test(lower);
+
+        const scored = tracks
+          .map((t) => {
+            const hay = `${t.title} ${t.artistName} ${t.genre} ${t.mood} ${t.region}`.toLowerCase();
+            let score = 0;
+            for (const tok of tokens) {
+              if (hay.includes(tok)) score += 16;
+            }
+            if (wantsFast && t.bpm >= 115) score += 18;
+            if (wantsCalm && t.bpm <= 110) score += 18;
+            if (t.audioUrl || t.isFullTrack) score += 5;
+            return { id: t.id, score };
+          })
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 6)
+          .map((s) => s.id);
+
+        const words = promptClean
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 4)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1));
+
+        payload = {
+          name: words.length > 0 ? words.join(' ') : 'SONARA Curated Mix',
+          description: `Curated for "${promptClean}" from loaded full-length tracks.`,
+          mood: wantsFast ? 'Energetic' : wantsCalm ? 'Chill' : 'Curated',
+          trackIds: scored,
+        };
+      }
+
       onCreatePlaylist({
-        name: data.name || 'AI Curated Mix',
-        description: data.description || magicPrompt.trim(),
-        mood: data.mood || 'Curated',
+        name: payload.name || 'AI Curated Mix',
+        description: payload.description || promptClean,
+        mood: payload.mood || 'Curated',
         visibility: 'public',
         collaborative: false,
-        trackIds: data.trackIds || [],
+        trackIds: payload.trackIds || [],
         isAiGenerated: true,
       });
       setMagicPrompt('');
@@ -268,7 +318,7 @@ export function LibraryView({
               return (
                 <div
                   key={pl.id}
-                  className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4 flex flex-col justify-between gap-4"
+                  className="sonara-card-lift sonara-fade-up rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4 flex flex-col justify-between gap-4"
                 >
                   <div className="flex gap-3.5">
                     <ArtworkTile

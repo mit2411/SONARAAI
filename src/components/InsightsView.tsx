@@ -50,23 +50,69 @@ export function InsightsView({ tracks, recentTrackIds, favoriteTrackIds }: Insig
   const genreData = Array.from(genreMap.entries()).map(([genre, count]) => ({ genre, plays: count }));
   const moodData = Array.from(moodMap.entries()).map(([mood, count]) => ({ mood, count }));
 
+  const buildLocalDna = (): MusicDnaProfile => {
+    const sortedGenres = Array.from(genreMap.entries()).sort((a, b) => b[1] - a[1]);
+    const sortedMoods = Array.from(moodMap.entries()).sort((a, b) => b[1] - a[1]);
+    const topGenre = sortedGenres[0]?.[0] || 'Eclectic';
+    const topMood = sortedMoods[0]?.[0] || 'Balanced';
+    const secondGenre = sortedGenres[1]?.[0] || 'Indie Fusion';
+    const avgBpm =
+      interactedTracks.length > 0
+        ? Math.round(interactedTracks.reduce((sum, t) => sum + (t.bpm || 100), 0) / interactedTracks.length)
+        : 100;
+    const regions = Array.from(new Set(interactedTracks.map((t) => t.region).filter(Boolean)));
+    const allFrontierOptions = ['Ambient Electronic', 'Acoustic Lo-Fi', 'Indian Classical Fusion', 'Deep House', 'Indie Folk', 'Jazz Hop'];
+    const nextFrontiers = allFrontierOptions
+      .filter((f) => !genreMap.has(f))
+      .slice(0, 3);
+
+    return {
+      archetype: avgBpm >= 115 ? `${topGenre} Momentum Seeker` : `${topMood} ${topGenre} Explorer`,
+      tagline: `Grounded in ${sortedGenres.length} distinct genre${sortedGenres.length === 1 ? '' : 's'} with an average pace of ${avgBpm} BPM.`,
+      narrative: `Across ${interactedTracks.length} explored tracks (${totalMinutes} session minutes), your rotation gravitates strongly toward ${topGenre} blended with ${secondGenre}. ${
+        regions.length > 1
+          ? `You actively move between ${regions.join(', ')} soundscapes, showing wide-ranging curiosity.`
+          : `Your recent plays share a cohesive ${topMood.toLowerCase()} atmosphere well-suited for uninterrupted sessions.`
+      }`,
+      sonicTraits: [
+        `Primary texture: ${topGenre}`,
+        `Dominant mood: ${topMood}`,
+        `Average groove tempo: ${avgBpm} BPM`,
+      ],
+      nextFrontiers,
+      dailyJourneyNote:
+        avgBpm >= 115
+          ? 'Open with your fastest tracks during peak focus, then wind down with acoustic or ambient full-length cuts.'
+          : 'Pair your calm afternoon picks with a mid-tempo indie release to keep evening listening fresh.',
+    };
+  };
+
   const generateDna = async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/ai/music-dna', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          favoriteGenres: Array.from(genreMap.keys()),
-          topMoods: Array.from(moodMap.keys()),
-          recentTracks: interactedTracks.map((t) => `${t.title} by ${t.artistName}`),
-          totalMinutes,
-        }),
-      });
-      const data = (await res.json()) as MusicDnaProfile & { error?: string };
-      if (!res.ok) throw new Error(data.error || 'Could not compute Music DNA.');
-      setDna(data);
+      let profile: MusicDnaProfile | null = null;
+      try {
+        const res = await fetch('/api/ai/music-dna', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            favoriteGenres: Array.from(genreMap.keys()),
+            topMoods: Array.from(moodMap.keys()),
+            recentTracks: interactedTracks.map((t) => `${t.title} by ${t.artistName}`),
+            totalMinutes,
+          }),
+        });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('application/json')) {
+          const data = (await res.json()) as MusicDnaProfile;
+          if (data?.archetype) profile = data;
+        }
+      } catch {
+        profile = null;
+      }
+
+      setDna(profile || buildLocalDna());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Music DNA request failed.');
     } finally {
@@ -95,19 +141,19 @@ export function InsightsView({ tracks, recentTrackIds, favoriteTrackIds }: Insig
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4">
+        <div className="sonara-card-lift sonara-fade-up rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4">
           <div className="text-xs text-slate-500 dark:text-slate-400">Tracks Explored</div>
           <div className="text-2xl font-semibold font-mono tabular-nums mt-1">{interactedTracks.length}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4">
+        <div className="sonara-card-lift sonara-fade-up rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4" style={{ animationDelay: '60ms' }}>
           <div className="text-xs text-slate-500 dark:text-slate-400">Session Minutes</div>
           <div className="text-2xl font-semibold font-mono tabular-nums mt-1">{totalMinutes}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4">
+        <div className="sonara-card-lift sonara-fade-up rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4" style={{ animationDelay: '120ms' }}>
           <div className="text-xs text-slate-500 dark:text-slate-400">Saved Favorites</div>
           <div className="text-2xl font-semibold font-mono tabular-nums mt-1">{favoriteTrackIds.length}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4">
+        <div className="sonara-card-lift sonara-fade-up rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f0f17] p-4" style={{ animationDelay: '180ms' }}>
           <div className="text-xs text-slate-500 dark:text-slate-400">Distinct Genres</div>
           <div className="text-2xl font-semibold font-mono tabular-nums mt-1">{genreData.length}</div>
         </div>
@@ -122,7 +168,7 @@ export function InsightsView({ tracks, recentTrackIds, favoriteTrackIds }: Insig
 
       {/* Music DNA Card */}
       {dna && (
-        <section className="rounded-xl border border-violet-500/30 bg-gradient-to-br from-violet-950/30 via-indigo-950/20 to-transparent p-6 md:p-8 space-y-5">
+        <section className="sonara-fade-up rounded-xl border border-violet-500/30 bg-gradient-to-br from-violet-950/30 via-indigo-950/20 to-transparent p-6 md:p-8 space-y-5">
           <div>
             <div className="text-xs font-medium text-violet-600 dark:text-violet-400">Your Listening Archetype</div>
             <h2 className="text-2xl md:text-3xl font-semibold mt-1">{dna.archetype}</h2>

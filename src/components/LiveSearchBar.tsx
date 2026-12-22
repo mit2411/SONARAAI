@@ -102,12 +102,20 @@ export function LiveSearchBar({
   const abortRef = useRef<AbortController | null>(null);
 
   const QUICK_SEARCHES = [
+    'Hindi',
+    'Punjabi',
     'Arijit Singh',
     'Kesariya',
     'Darshan Raval',
     'Shreya Ghoshal',
-    'Punjabi Hits',
     'Lo-Fi Chill',
+    'EDM',
+    'Romantic',
+    'Workout',
+    'Sad Songs',
+    'Hip-Hop',
+    'Classical',
+    'Jazz',
     'English Pop',
   ];
 
@@ -133,7 +141,7 @@ export function LiveSearchBar({
       searchMusicUnified({
         query: trimmed,
         source,
-        limit: expandedResults ? 30 : 18,
+        limit: expandedResults ? 40 : 24,
         country: 'IN',
         signal: ctrl.signal,
       })

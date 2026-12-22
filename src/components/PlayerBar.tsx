@@ -167,13 +167,21 @@ export function PlayerBar({
 
           <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-10 max-w-6xl w-full mx-auto items-center">
             <div className={`${showQueue ? 'lg:col-span-6' : 'lg:col-span-5 lg:col-start-2'} flex flex-col items-center`}>
-              <div className="w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl border border-white/10">
-                <ArtworkTile
-                  src={currentTrack.coverUrl}
-                  alt={currentTrack.title}
-                  gradient={currentTrack.accentGradient}
-                  titleHint={currentTrack.title}
-                />
+              <div className="relative p-1.5 rounded-3xl">
+                {isPlaying && (
+                  <div
+                    aria-hidden="true"
+                    className="sonara-spin-slow absolute inset-0 rounded-3xl bg-gradient-to-tr from-cyan-400/60 via-violet-500/40 to-fuchsia-500/60 blur-lg opacity-60 pointer-events-none"
+                  />
+                )}
+                <div className="relative w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl border border-white/10">
+                  <ArtworkTile
+                    src={currentTrack.coverUrl}
+                    alt={currentTrack.title}
+                    gradient={currentTrack.accentGradient}
+                    titleHint={currentTrack.title}
+                  />
+                </div>
               </div>
               <div className="mt-6 text-center max-w-md">
                 <h2 className="text-2xl md:text-3xl font-semibold tracking-tight">{currentTrack.title}</h2>
@@ -432,15 +440,33 @@ export function PlayerBar({
           <div className="flex items-center gap-3 min-w-0 flex-1 md:flex-none md:w-[280px]">
             <button
               onClick={() => setExpanded(true)}
-              className="shrink-0 rounded-md overflow-hidden border border-slate-200 dark:border-white/10"
+              className="relative shrink-0 p-[2px] rounded-lg overflow-hidden"
               aria-label="Open full-screen player"
             >
-              <ArtworkTile
-                src={currentTrack.coverUrl}
-                alt={currentTrack.title}
-                gradient={currentTrack.accentGradient}
-                className="h-11 w-11"
-              />
+              {isPlaying && (
+                <span
+                  aria-hidden="true"
+                  className="sonara-spin-slow absolute -inset-3 bg-[conic-gradient(from_0deg,#22d3ee,#8b5cf6,#ec4899,#22d3ee)] opacity-90 pointer-events-none"
+                />
+              )}
+              <span className="relative block rounded-md overflow-hidden border border-slate-200 dark:border-white/10">
+                <ArtworkTile
+                  src={currentTrack.coverUrl}
+                  alt={currentTrack.title}
+                  gradient={currentTrack.accentGradient}
+                  className="h-11 w-11"
+                />
+                {isPlaying && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-black/40 flex items-center justify-center gap-0.5"
+                  >
+                    <span className="w-0.5 h-3.5 bg-cyan-300 rounded-full sonara-eq-bar" />
+                    <span className="w-0.5 h-4 bg-white rounded-full sonara-eq-bar" style={{ animationDelay: '160ms' }} />
+                    <span className="w-0.5 h-3 bg-cyan-300 rounded-full sonara-eq-bar" style={{ animationDelay: '320ms' }} />
+                  </span>
+                )}
+              </span>
             </button>
             <div className="min-w-0 flex-1">
               <button

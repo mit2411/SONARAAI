@@ -365,8 +365,10 @@ export function BillingView({
   return (
     <div className="space-y-8 pb-8">
       {/* Hero Banner */}
-      <div className="rounded-2xl border border-violet-500/25 bg-gradient-to-br from-[#19122e] via-[#10142a] to-[#0b0e18] text-white p-6 md:p-9 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="max-w-xl space-y-2.5">
+      <div className="relative overflow-hidden rounded-2xl border border-violet-500/25 bg-gradient-to-br from-[#19122e] via-[#10142a] to-[#0b0e18] sonara-gradient-animate text-white p-6 md:p-9 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="sonara-aurora-orb -top-20 -left-10 h-60 w-60 bg-violet-500/30" />
+        <div className="sonara-aurora-orb -bottom-24 right-8 h-64 w-64 bg-cyan-500/25" style={{ animationDelay: '-4s' }} />
+        <div className="relative z-10 max-w-xl space-y-2.5">
           <div className="inline-flex items-center gap-2 text-xs font-medium text-blue-300">
             <Crown className="h-4 w-4" />
             SONARA Premium
@@ -475,9 +477,9 @@ export function BillingView({
           return (
             <div
               key={plan.id}
-              className={`rounded-2xl border p-6 flex flex-col justify-between bg-white dark:bg-[#0f0f18] transition-colors ${
+              className={`sonara-card-lift sonara-fade-up rounded-2xl border p-6 flex flex-col justify-between bg-white dark:bg-[#0f0f18] ${
                 isHighlight
-                  ? 'border-blue-500/70'
+                  ? 'border-blue-500/70 shadow-lg shadow-blue-500/10'
                   : 'border-slate-200 dark:border-white/10'
               }`}
             >
