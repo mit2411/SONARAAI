@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mit2411.github.io/SONARAAI/sitemap.xml
+Sitemap: https://sonaraai.netlify.app/sitemap.xml
