@@ -12,8 +12,12 @@ export type NavRoute =
   | 'billing'
   | 'admin'
   | 'settings'
+  | 'guides'
+  | 'about'
+  | 'contact'
   | 'privacy'
-  | 'terms';
+  | 'terms'
+  | 'dmca';
 
 export interface SynthProfile {
   rootFreq: number;

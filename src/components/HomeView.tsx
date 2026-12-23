@@ -23,6 +23,7 @@ import type {
   Track,
   UnifiedMusicTrack,
 } from '../types/sonara';
+import { EDITORIAL_FAQS, EDITORIAL_GUIDES } from '../data/editorialGuides';
 import { ArtworkTile } from './ArtworkTile';
 import { GlobalRadioPanel } from './GlobalRadioPanel';
 import { unifiedToPlayableTrack } from './LiveSearchBar';
@@ -804,6 +805,82 @@ export function HomeView({
           </div>
         </section>
       )}
+
+      {/* Original Editorial Music Guides & FAQ (Rich Publisher Content) */}
+      <section className="sonara-glass rounded-2xl p-6 md:p-8 space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-xl md:text-2xl font-display font-bold tracking-tight">
+              Music Guides &amp; Listening Insights
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Original articles on free legal streaming, Indian &amp; global radio, licensing, and focus playlists.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate('guides');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+          >
+            Read all {EDITORIAL_GUIDES.length} guides <ArrowRight size={14} weight="bold" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {EDITORIAL_GUIDES.slice(0, 3).map((guide) => (
+            <article
+              key={guide.id}
+              className="sonara-glass-card rounded-xl p-4 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
+                  {guide.category} · {guide.readTime}
+                </div>
+                <h3 className="text-sm font-display font-bold text-slate-900 dark:text-white leading-snug">
+                  {guide.title}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {guide.summary}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate('guides');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="self-start text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:underline"
+              >
+                Read article →
+              </button>
+            </article>
+          ))}
+        </div>
+
+        <div className="pt-5 border-t border-slate-200/70 dark:border-white/10 space-y-3">
+          <h3 className="text-base font-display font-bold tracking-tight">
+            Quick Answers About SONARA AI
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {EDITORIAL_FAQS.slice(0, 4).map((faq) => (
+              <div
+                key={faq.question}
+                className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] p-4 space-y-1.5"
+              >
+                <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
+                  {faq.question}
+                </h4>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {faq.answer}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

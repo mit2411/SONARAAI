@@ -14,10 +14,10 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  BookOpen,
   Books,
   Broadcast,
   ChartBar,
-  CircleNotch,
   Compass,
   CreditCard,
   Crown,
@@ -34,7 +34,6 @@ import {
   UsersThree,
   X,
 } from '@phosphor-icons/react';
-import homeHeroStudio from './assets/images/home_hero_studio_1797863753358.jpg';
 import {
   DEFAULT_PLAYLISTS,
   INITIAL_ADS,
@@ -78,12 +77,14 @@ import { BillingView, UPI_MERCHANT_ID } from './components/BillingView';
 import { CommunityView } from './components/CommunityView';
 import { CreatorView } from './components/CreatorView';
 import { DiscoverView } from './components/DiscoverView';
+import { EditorialGuidesView } from './components/EditorialGuidesView';
 import { HomeView } from './components/HomeView';
 import { InsightsView } from './components/InsightsView';
-import { LegalPageView } from './components/LegalPageView';
+import { LegalPageView, type LegalPageId } from './components/LegalPageView';
 import { LibraryView } from './components/LibraryView';
 import { LiveSearchBar } from './components/LiveSearchBar';
 import { PlayerBar } from './components/PlayerBar';
+import { PublisherFooter } from './components/PublisherFooter';
 import { SettingsView } from './components/SettingsView';
 import { YouTubeMiniPlayer, type ActiveYouTubeVideo } from './components/YouTubeMiniPlayer';
 
@@ -133,6 +134,7 @@ function loadMonetizationState(): PersistedMonetization {
 const NAV_ITEMS: Array<{ id: NavRoute; label: string; icon: typeof House; group: 'listen' | 'create' | 'manage' }> = [
   { id: 'home', label: 'Home', icon: House, group: 'listen' },
   { id: 'discover', label: 'Discover', icon: Compass, group: 'listen' },
+  { id: 'guides', label: 'Music Guides', icon: BookOpen, group: 'listen' },
   { id: 'dj', label: 'AI DJ', icon: Broadcast, group: 'listen' },
   { id: 'library', label: 'Library', icon: Books, group: 'listen' },
   { id: 'studio', label: 'AI Studio', icon: MicrophoneStage, group: 'create' },
@@ -142,6 +144,8 @@ const NAV_ITEMS: Array<{ id: NavRoute; label: string; icon: typeof House; group:
   { id: 'billing', label: 'Plans', icon: CreditCard, group: 'manage' },
   { id: 'admin', label: 'Admin', icon: ShieldCheck, group: 'manage' },
 ];
+
+const LEGAL_ROUTES: LegalPageId[] = ['about', 'contact', 'privacy', 'terms', 'dmca'];
 
 export default function App() {
   const [route, setRoute] = useState<NavRoute>('home');
@@ -268,6 +272,22 @@ export default function App() {
   // Startup Firestore Connection Check
   useEffect(() => {
     void testFirestoreConnection();
+  }, []);
+
+  // Optional direct page parameter support (?page=guides|about|contact|privacy|terms|dmca)
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('page');
+    if (
+      param === 'guides' ||
+      param === 'about' ||
+      param === 'contact' ||
+      param === 'privacy' ||
+      param === 'terms' ||
+      param === 'dmca' ||
+      param === 'discover'
+    ) {
+      setRoute(param);
+    }
   }, []);
 
   // Auth Listener & User Sync
@@ -1042,13 +1062,29 @@ export default function App() {
             Sign In / Join
           </button>
         )}
-        <div className="flex items-center justify-center gap-3 pt-1 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pt-1 text-[11px] text-slate-400">
+          <button
+            type="button"
+            onClick={() => navTo('about')}
+            className="hover:text-cyan-400 transition-colors"
+          >
+            About
+          </button>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => navTo('contact')}
+            className="hover:text-cyan-400 transition-colors"
+          >
+            Contact
+          </button>
+          <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={() => navTo('privacy')}
             className="hover:text-cyan-400 transition-colors"
           >
-            Privacy Policy
+            Privacy
           </button>
           <span aria-hidden="true">·</span>
           <button
@@ -1058,111 +1094,18 @@ export default function App() {
           >
             Terms
           </button>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => navTo('dmca')}
+            className="hover:text-cyan-400 transition-colors"
+          >
+            DMCA
+          </button>
         </div>
       </div>
     </div>
   );
-
-  if (!authReady) {
-    return (
-      <div className="min-h-screen bg-[#07070c] text-[#f2f3f7] flex flex-col items-center justify-center gap-4 p-6">
-        <img
-          src={SONARA_LOGO_URL}
-          alt="SONARA AI"
-          className="h-14 w-14 rounded-2xl object-cover ring-1 ring-white/15 shadow-lg shadow-cyan-500/20"
-        />
-        <div className="flex items-center gap-2 text-sm text-slate-300">
-          <CircleNotch size={16} weight="bold" className="animate-spin text-cyan-400" />
-          <span>Opening SONARA AI...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    if (route === 'privacy' || route === 'terms') {
-      return (
-        <div className="min-h-screen bg-[#f7f8fc] dark:bg-[#07070c] text-[#0f111a] dark:text-[#f2f3f7] px-4 md:px-8 py-8">
-          <LegalPageView
-            page={route}
-            onSwitchPage={(p) => setRoute(p)}
-            onBack={() => setRoute('home')}
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div className="relative min-h-screen bg-[#07070c] text-[#f2f3f7] overflow-hidden flex items-center justify-center px-4 py-10">
-        {/* Studio atmosphere backdrop */}
-        <img
-          src={homeHeroStudio}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none select-none fixed inset-0 h-full w-full object-cover opacity-35"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 bg-gradient-to-br from-[#07070c]/95 via-[#07070c]/82 to-[#0e152b]/90"
-        />
-
-        <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Editorial Welcome Column */}
-          <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-3">
-              <img
-                src={SONARA_LOGO_URL}
-                alt="SONARA AI"
-                className="h-12 w-12 rounded-2xl object-cover ring-1 ring-white/20 shadow-lg shadow-cyan-500/20"
-              />
-              <div className="text-left">
-                <div className="text-2xl font-display font-bold tracking-tight text-white leading-none">
-                  SONARA <span className="text-cyan-400">AI</span>
-                </div>
-                <div className="text-xs text-slate-300 mt-1">
-                  Listen · Discover · Create
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight leading-[1.08] text-white">
-                Every free song &amp; live station in one place.
-              </h1>
-              <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto lg:mx-0 leading-relaxed">
-                Stream full-length music from Audius, Internet Archive, Radio Browser (30,000+ live stations), and ad-free SomaFM channels — synced across your devices.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-left">
-              <div className="sonara-glass rounded-xl p-3.5">
-                <div className="text-sm font-semibold text-white">Free Full Audio</div>
-                <div className="text-xs text-slate-400 mt-1">Stream complete open-licensed songs immediately.</div>
-              </div>
-              <div className="sonara-glass rounded-xl p-3.5">
-                <div className="text-sm font-semibold text-white">24/7 Live Radio</div>
-                <div className="text-xs text-slate-400 mt-1">Bollywood, Punjabi, Lo-Fi, Pop, Rock &amp; SomaFM nonstop.</div>
-              </div>
-              <div className="sonara-glass rounded-xl p-3.5">
-                <div className="text-sm font-semibold text-white">Cloud Sync</div>
-                <div className="text-xs text-slate-400 mt-1">Sign in cleanly with Google or Email.</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Auth Card Column */}
-          <div className="lg:col-span-6 flex justify-center lg:justify-end">
-            <AuthModal
-              inline
-              open
-              onClose={() => setRoute('home')}
-              onOpenLegal={(page) => setRoute(page)}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="relative min-h-screen bg-[#f2f5fc] dark:bg-[#05060c] text-[#0f111a] dark:text-[#f2f3f7] flex overflow-x-clip">
@@ -1242,14 +1185,22 @@ export default function App() {
                 className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/20"
               />
             </button>
-            <span className="hidden md:inline text-sm font-medium capitalize text-slate-600 dark:text-slate-300 truncate max-w-[120px]">
+            <span className="hidden md:inline text-sm font-medium capitalize text-slate-600 dark:text-slate-300 truncate max-w-[140px]">
               {route === 'settings'
                 ? 'Settings'
-                : route === 'privacy'
-                  ? 'Privacy'
-                  : route === 'terms'
-                    ? 'Terms'
-                    : NAV_ITEMS.find((n) => n.id === route)?.label || 'Home'}
+                : route === 'guides'
+                  ? 'Music Guides'
+                  : route === 'about'
+                    ? 'About Us'
+                    : route === 'contact'
+                      ? 'Contact'
+                      : route === 'privacy'
+                        ? 'Privacy Policy'
+                        : route === 'terms'
+                          ? 'Terms'
+                          : route === 'dmca'
+                            ? 'DMCA'
+                            : NAV_ITEMS.find((n) => n.id === route)?.label || 'Home'}
             </span>
           </div>
 
@@ -1495,14 +1446,19 @@ export default function App() {
             />
           )}
 
-          {(route === 'privacy' || route === 'terms') && (
+          {route === 'guides' && (
+            <EditorialGuidesView onNavigate={navTo} />
+          )}
+
+          {LEGAL_ROUTES.includes(route as LegalPageId) && (
             <LegalPageView
-              page={route}
+              page={route as LegalPageId}
               onSwitchPage={(p) => navTo(p)}
               onBack={() => navTo('home')}
             />
           )}
           </div>
+          <PublisherFooter onNavigate={navTo} />
         </main>
       </div>
 
